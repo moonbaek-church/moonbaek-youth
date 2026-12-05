@@ -1252,3 +1252,23 @@ body{background:#f4f6f5;color:var(--ink)}
   .qt-intro{grid-template-columns:1fr}
   .qt-feed{grid-template-columns:1fr}
 }
+
+/* Youth dashboard illustrations and the requested welcome message */
+.heading h1{font-size:clamp(24px,2.2vw,30px);letter-spacing:-.4px}
+.welcome-copy{isolation:isolate}
+.welcome-copy:before,.welcome-copy:after{display:none}
+.welcome-copy>*:not(.jesus-art){position:relative;z-index:2}
+.jesus-art{position:absolute;z-index:0;right:0;top:0;width:48%;height:100%;object-fit:cover;object-position:60% center;opacity:.96;pointer-events:none;mask-image:linear-gradient(90deg,transparent 0%,#000 24%)}
+.feature-side{isolation:isolate}
+.feature-side .church-art{position:absolute;z-index:0;right:12px;bottom:12px;width:43%;height:58%;object-fit:cover;object-position:center;border:1px solid #ffffff75;border-radius:12px;box-shadow:0 8px 22px #005e4c22;pointer-events:none}
+.feature-side>span:first-child,.feature-side>strong,.feature-count{z-index:2}
+.feature-side .feature-cross{display:none}
+@media(max-width:760px){.jesus-art{width:51%;object-position:60% center}.welcome-copy h2{max-width:62%}}
+@media(max-width:560px){
+  .heading h1{font-size:24px}
+  .welcome-copy{min-height:220px}
+  .welcome-copy h2{max-width:70%;font-size:23px}
+  .jesus-art{width:62%;object-position:61% center;opacity:.93;mask-image:linear-gradient(90deg,transparent 0%,#000 28%)}
+  .feature-side{min-height:140px}
+  .feature-side .church-art{right:10px;bottom:10px;width:38%;height:76%}
+}
