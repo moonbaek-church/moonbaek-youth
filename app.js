@@ -215,8 +215,8 @@ function login(errorMessage = '') {
     }
     await openSession(data.user);
   };
-  document.getElementById('forgotPassword').onclick = requestPasswordReset;
-  document.getElementById('showSignup').onclick = signup;
+  document.getElementById('forgotPassword').onclick = () => requestPasswordReset();
+  document.getElementById('showSignup').onclick = () => signup();
   document.getElementById('openPrayerSpace').onclick = () => openPublicSpace('prayer');
   document.getElementById('openIdeaSpace').onclick = () => openPublicSpace('ideas');
 }
@@ -444,7 +444,7 @@ function ideasPage() {
   const ideas = db.submissions.filter((item) => ['song', 'snack', 'activity'].includes(item.kind) && (item.status === 'approved' || adminMode));
   const form = `<form id="ideaForm" class="community-form"><label for="ideaKind">무엇을 제안하고 싶나요?</label><p>예배 찬양이나 모임 간식, 함께하고 싶은 활동을 남겨 주세요.</p><div class="community-form-row"><select id="ideaKind" name="kind"><option value="song">찬양 신청곡</option><option value="snack">간식 의견</option><option value="activity">활동 의견</option></select><input id="ideaText" name="content" maxlength="160" required placeholder="예: 이번 주 찬양으로 ... 듣고 싶어요"><button class="btn primary" type="submit">의견 보내기</button></div><small><span id="ideaCount">0</span>/160자 · 이름 없이 제출되고, 확인한 의견만 게시판에 보여요.</small></form>`;
   const list = ideas.length ? ideas.map((item) => submissionCard(item, adminMode)).join('') : '<div class="empty">새로운 의견을 기다리고 있어요.</div>';
-  return `${heading('학생 의견', '찬양 · 간식 · 활동 의견함', '함께 예배하고 즐길 아이디어를 편하게 남겨 주세요.')}${form}<section class="community-section"><div class="section-title"><div><span class="eyebrow">IDEAS FROM YOU</span><h2>함께 모은 의견</h2><p>선생님이 확인한 의견을 이곳에 모아둘게요.</p></div></div><div class="submission-list">${list}</div></section>`;
+  return `${heading('학생 의견', '찬양 · 간식 · 활동 의견함', '함께 예배하고 즐길 아이디어를 편하게 남겨 주세요.')}${form}<section class="community-section"><div class="section-title"><div><span class="eyebrow">여러분의 의견</span><h2>함께 모은 의견</h2><p>선생님이 확인한 의견을 이곳에 모아둘게요.</p></div></div><div class="submission-list">${list}</div></section>`;
 }
 
 function bindCommunityForms() {
@@ -495,7 +495,9 @@ function sermonModal(id = '') {
   const sermon = db.sermons.find((item) => item.id === id) || {};
   modal(id ? '설교 요약 수정' : '설교 요약 올리기', `<form id="sermonForm" class="form"><div class="field"><label>예배 날짜 *</label><input name="service_date" type="date" required value="${sermon.service_date || currentSunday()}"></div><div class="field"><label>설교 제목</label><input name="title" maxlength="160" value="${esc(sermon.title || '')}"></div><div class="field"><label>성경 본문 *</label><input name="scripture" maxlength="160" required value="${esc(sermon.scripture || '')}" placeholder="예: 누가복음 15:11-24"></div><div class="field full"><label>설교 핵심 1 *</label><input name="summary_1" maxlength="300" required value="${esc(sermon.summary_1 || '')}"></div><div class="field full"><label>설교 핵심 2 *</label><input name="summary_2" maxlength="300" required value="${esc(sermon.summary_2 || '')}"></div><div class="field full"><label>설교 핵심 3 *</label><input name="summary_3" maxlength="300" required value="${esc(sermon.summary_3 || '')}"></div><div class="field full"><label>성경 퀴즈 *</label><textarea name="quiz_question" maxlength="500" required>${esc(sermon.quiz_question || '')}</textarea></div><div class="field full"><label>정답 *</label><input name="quiz_answer" maxlength="300" required value="${esc(sermon.quiz_answer || '')}"></div></form>`, '<button class="btn" data-close>취소</button><button class="btn primary" id="saveSermon">저장</button>');
   document.getElementById('saveSermon').onclick = async () => {
-    const form = new FormData(document.getElementById('sermonForm'));
+    const sermonForm = document.getElementById('sermonForm');
+    if (!sermonForm.reportValidity()) return;
+    const form = new FormData(sermonForm);
     const values = Object.fromEntries(['service_date', 'title', 'scripture', 'summary_1', 'summary_2', 'summary_3', 'quiz_question', 'quiz_answer'].map((key) => [key, String(form.get(key) || '').trim()]));
     const result = id
       ? await supabase.from('sermon_resources').update(values).eq('id', id)
@@ -672,7 +674,9 @@ function eventModal(id = '') {
   const event = db.events.find((item) => item.id === id) || {};
   modal(id ? '일정 수정' : '일정 추가', `<form id="eventForm" class="form"><div class="field full"><label>일정 이름 *</label><input name="title" required maxlength="200" value="${esc(event.title || '')}"></div><div class="field"><label>날짜 *</label><input name="date" type="date" required value="${event.date || nextSunday()}"></div><div class="field"><label>장소</label><input name="location" maxlength="200" value="${esc(event.location || '')}"></div><div class="field full"><label>설명</label><input name="description" maxlength="1000" value="${esc(event.description || '')}"></div></form>`, '<button class="btn" data-close>취소</button><button class="btn primary" id="saveEvent">저장</button>');
   document.getElementById('saveEvent').onclick = async () => {
-    const form = new FormData(document.getElementById('eventForm'));
+    const eventForm = document.getElementById('eventForm');
+    if (!eventForm.reportValidity()) return;
+    const form = new FormData(eventForm);
     const title = String(form.get('title')).trim();
     if (!title) return;
     const values = { title, event_date: form.get('date'), location: String(form.get('location')).trim(), description: String(form.get('description')).trim() };
@@ -724,7 +728,7 @@ function render() {
 function bind() {
   document.getElementById('prevMonth')?.addEventListener('click', () => { monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() - 1, 1); render(); });
   document.getElementById('nextMonth')?.addEventListener('click', () => { monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 1); render(); });
-  document.getElementById('addEvent')?.addEventListener('click', eventModal);
+  document.getElementById('addEvent')?.addEventListener('click', () => eventModal());
   document.querySelectorAll('[data-edit-event]').forEach((button) => { button.onclick = () => eventModal(button.dataset.editEvent); });
   document.querySelectorAll('[data-delete-event]').forEach((button) => { button.onclick = () => deleteEventModal(button.dataset.deleteEvent); });
 
