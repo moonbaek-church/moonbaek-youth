@@ -380,7 +380,7 @@ function dashboard() {
   const links = [
     ['board','🕊️','큐티 나눔','말씀을 함께 나눠요','collage-qt'],
     ['photos','📸','사진 게시판','함께한 순간을 모아요','collage-photos'],
-    ['ideas','🎨','의견함','찬양과 간식 아이디어','collage-ideas'],
+    ['ideas','🎨','빛나는 아이디어!','찬양과 간식 아이디어','collage-ideas'],
     ['calendar','🗓️','예배 일정','모임 날짜를 확인해요','collage-calendar'],
   ];
   const linkCards = links.map(([pageId,icon,title,description,cls]) => '<button class="collage-card collage-link '+cls+'" data-page="'+pageId+'">'+emoji(icon)+'<b>'+title+'</b><small>'+description+'</small><span class="collage-arrow">↗</span></button>').join('');
@@ -388,12 +388,12 @@ function dashboard() {
   const recentCards = recent.map((post) => '<button class="recent-card" data-page="'+(post.image?'photos':'board')+'">'+emoji(post.image?'📸':'💬')+'<span><b>'+esc(post.author)+'의 '+(post.image?'사진 나눔':'큐티 나눔')+'</b><small>'+esc(post.content.replace(/\s+/g,' ').slice(0,64))+'</small></span></button>').join('');
   return '<div class="dashboard-intro"><span>'+emoji('🌼')+' 문백교회 청소년부</span><h1>하나님의 사랑을 나누는 우리</h1><p>함께 예배하고, 서로를 아끼며 자라요.</p></div>'+
     '<div class="dashboard-collage">'+
-      '<div class="collage-card collage-brand">'+emoji('🌈')+'<b>문백교회</b><small>청소년부</small></div>'+
+      '<div class="collage-card collage-brand">'+emoji('✝️')+'<b>문백교회</b><small>청소년부</small></div>'+ 
       '<div class="collage-card collage-welcome">'+emoji('🧡')+'<div><strong>사랑 안에서 함께 자라요</strong><p>한 사람 한 사람을 소중히 기억해요.</p><button class="collage-button" data-page="prayer">기도와 말씀 나누기 <span>↗</span></button></div><img class="collage-jesus" src="jesus-youth.jpg" alt="예수님과 함께 웃는 어린이들"></div>'+
       '<div class="collage-card collage-light">'+emoji('✨')+'<small>우리의 약속</small><b>세상의 빛으로</b><span>거룩한 다음 세대</span></div>'+
       '<button class="collage-card collage-prayer" data-page="prayer">'+emoji('🙏')+'<b>기도와 말씀</b><small>마음을 나누고<br>말씀을 기억해요</small><span class="collage-pill">한 줄 기도 · 성경 퀴즈</span></button>'+
-      '<div class="collage-card collage-center">'+emoji('🕊️')+'<small>사랑 · 믿음 · 함께</small><strong>문백교회 청소년부</strong><p>하나님의 사랑을 배우고,<br>서로에게 따뜻한 친구가 되어가요.</p></div>'+
-      '<div class="collage-card collage-event"><div class="collage-card-title">'+emoji('🗓️')+'<b>다가오는 모임</b><button data-page="calendar">일정 보기 ↗</button></div>'+(eventCards||'<p class="collage-empty">새로운 모임 소식을 기다리고 있어요.</p>')+'</div>'+
+      '<div class="collage-card collage-center">'+emoji('🕊️')+'<small>사랑 · 믿음 · 소망</small><strong>문백교회 청소년부</strong><p>하나님의 사랑을 배우고,<br>서로에게 따뜻한 친구가 되어가요.</p></div>'+ 
+      '<div class="collage-card collage-event"><div class="collage-card-title">'+emoji('🗓️')+'<b>다가오는 소식</b><button data-page="calendar">일정 보기 ↗</button></div>'+(eventCards||'<p class="collage-empty">새로운 모임 소식을 기다리고 있어요.</p>')+'</div>'+ 
       linkCards+
       '<div class="collage-card collage-latest"><div class="collage-card-title">'+emoji('💌')+'<b>함께 나눈 이야기</b><button data-page="board">모두 보기 ↗</button></div><div class="recent-list">'+(recentCards||'<p class="collage-empty">첫 번째 이야기를 기다리고 있어요.</p>')+'</div></div>'+
     '</div>';
