@@ -380,7 +380,7 @@ function dashboard() {
   const links = [
     ['board','🕊️','큐티 나눔','말씀을 함께 나눠요','collage-qt'],
     ['photos','📸','사진 게시판','함께한 순간을 모아요','collage-photos'],
-    ['ideas','🎨','빛나는 아이디어!','찬양과 간식 아이디어','collage-ideas'],
+    ['ideas','🎨','의견함','빛나는 아이디어!','collage-ideas'],
     ['calendar','🗓️','예배 일정','모임 날짜를 확인해요','collage-calendar'],
   ];
   const linkCards = links.map(([pageId,icon,title,description,cls]) => '<button class="collage-card collage-link '+cls+'" data-page="'+pageId+'">'+emoji(icon)+'<b>'+title+'</b><small>'+description+'</small><span class="collage-arrow">↗</span></button>').join('');
