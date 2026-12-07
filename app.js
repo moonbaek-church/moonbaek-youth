@@ -22,6 +22,8 @@ const emptyDb = () => ({ youths: [], attendance: {}, posts: [], meditations: [],
 let user = null;
 let db = emptyDb();
 let page = 'dashboard';
+const initialSpace = new URLSearchParams(window.location.search).get('space');
+if (['prayer', 'ideas'].includes(initialSpace)) page = initialSpace;
 let selectedDate = nextSunday();
 let rosterFilter = 'active';
 let searchTerm = '';
@@ -208,6 +210,7 @@ async function loadPublicData() {
 
 async function openPublicSpace(destination) {
   page = destination;
+  window.history.replaceState(null, '', `${window.location.pathname}?space=${destination}`);
   try {
     await loadPublicData();
     render();
@@ -374,7 +377,12 @@ function shell(content) {
     <main class="main"><section class="content site-width">${content}</section></main>
   </div>`;
   document.querySelectorAll('[data-page]').forEach((button) => {
-    button.onclick = () => { page = button.dataset.page; render(); };
+    button.onclick = () => {
+      page = button.dataset.page;
+      const query = ['prayer', 'ideas'].includes(page) ? `?space=${page}` : '';
+      window.history.replaceState(null, '', `${window.location.pathname}${query}`);
+      render();
+    };
   });
   document.getElementById('logout').onclick = () => supabase.auth.signOut();
   document.getElementById('refreshData').onclick = async (event) => {
@@ -484,7 +492,7 @@ function photoBoardPage() {
 
 function guestShell(content) {
   app.innerHTML = `<div class="guest-shell"><header class="guest-header"><div class="brand"><div class="brand-mark">✳</div><div><strong>문백교회 청소년부</strong><small>학생 참여 공간</small></div></div><button class="btn" id="backToLogin">교사 로그인</button></header><nav class="guest-nav"><button data-guest-page="prayer" class="${page === 'prayer' ? 'active' : ''}">한 줄 기도 · 설교 말씀</button><button data-guest-page="ideas" class="${page === 'ideas' ? 'active' : ''}">찬양 · 간식 · 활동 의견</button></nav><main class="guest-content">${content}<p class="guest-privacy">이름 없이 올릴 수 있어요. 주소·전화번호 등 개인정보나 지금 도움이 필요한 급한 이야기는 적지 말고 교사에게 직접 알려 주세요.</p></main></div>`;
-  document.getElementById('backToLogin').onclick = () => { page = 'dashboard'; login(); };
+  document.getElementById('backToLogin').onclick = () => { page = 'dashboard'; window.history.replaceState(null, '', window.location.pathname); login(); };
   document.querySelectorAll('[data-guest-page]').forEach((button) => button.onclick = () => openPublicSpace(button.dataset.guestPage));
   bindCommunityForms();
 }
