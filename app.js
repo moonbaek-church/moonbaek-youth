@@ -22,16 +22,13 @@ const fmt = (d, opts = { month: 'long', day: 'numeric', weekday: 'short' }) =>
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[c]));
-const emptyDb = () => ({ youths: [], attendance: {}, posts: [], meditations: [], events: [], profiles: [], sermons: [], submissions: [] });
+const emptyDb = () => ({ posts: [], meditations: [], events: [], profiles: [], sermons: [], submissions: [] });
 
 let user = null;
 let db = emptyDb();
 let page = 'dashboard';
 const initialSpace = new URLSearchParams(window.location.search).get('space');
 if (['prayer', 'ideas'].includes(initialSpace)) page = initialSpace;
-let selectedDate = nextSunday();
-let rosterFilter = 'active';
-let searchTerm = '';
 let monthCursor = new Date();
 let toastTimer;
 let recoveryMode = false;
@@ -42,27 +39,6 @@ function toast(message) {
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
-}
-
-function activeYouth() {
-  return db.youths.filter((y) => y.active);
-}
-
-function record(youthId, date = selectedDate) {
-  return db.attendance[date]?.[youthId] || '미확인';
-}
-
-function counts(date = selectedDate) {
-  const result = { 출석: 0, 결석: 0, '사전 연락': 0, 미확인: 0 };
-  activeYouth().forEach((youth) => { result[record(youth.id, date)] += 1; });
-  return result;
-}
-
-function statusClass(status) {
-  if (status === '출석') return 'present';
-  if (status === '결석') return 'absent';
-  if (status === '사전 연락') return 'contact';
-  return 'unknown';
 }
 
 async function boot() {
@@ -127,33 +103,18 @@ async function openSession(authUser) {
 }
 
 async function loadData() {
-  const [youthResult, attendanceResult, postResult, commentResult, eventResult, sermonResult, submissionResult] = await Promise.all([
-    supabase.from('youths').select('*').order('name'),
-    supabase.from('attendance').select('*').order('attendance_date', { ascending: false }),
+  const [postResult, commentResult, eventResult, sermonResult, submissionResult] = await Promise.all([
     supabase.from('board_posts').select('*').order('created_at', { ascending: false }),
     supabase.from('comments').select('*').order('created_at'),
     supabase.from('calendar_events').select('*').order('event_date'),
     supabase.from('sermon_resources').select('*').order('service_date', { ascending: false }),
     supabase.from('student_submissions').select('*').order('created_at', { ascending: false }),
   ]);
-  for (const result of [youthResult, attendanceResult, postResult, commentResult, eventResult, sermonResult, submissionResult]) {
+  for (const result of [postResult, commentResult, eventResult, sermonResult, submissionResult]) {
     if (result.error) throw result.error;
   }
 
   db = emptyDb();
-  db.youths = youthResult.data.map((y) => ({
-    id: y.id,
-    name: y.name,
-    group: y.group_name,
-    enrollmentDate: y.enrollment_date,
-    active: y.is_active,
-    notes: y.notes,
-  }));
-  attendanceResult.data.forEach((item) => {
-    db.attendance[item.attendance_date] ??= {};
-    db.attendance[item.attendance_date][item.youth_id] = item.status;
-  });
-
   const commentsByPost = new Map();
   commentResult.data.forEach((comment) => {
     const list = commentsByPost.get(comment.post_id) || [];
@@ -240,7 +201,7 @@ function login(errorMessage = '') {
     <button class="text-btn" id="forgotPassword" style="margin-top:14px">비밀번호를 잊으셨나요?</button><br>
     <button class="text-btn" id="showSignup" style="margin-top:16px">처음 오셨나요? 교사 가입 신청</button>
     <div class="login-student"><b>학생 참여 공간</b><p>짧은 기도 제목과 예배 아이디어를 이름 없이 남길 수 있어요.</p><div><button class="btn" id="openPrayerSpace">한 줄 기도 · 말씀</button><button class="btn" id="openIdeaSpace">찬양 · 간식 · 활동 의견</button></div></div>
-    <div class="login-hint">승인된 교사만 청소년 정보와 출석 기록을 볼 수 있어요. 공용 기기에서는 사용 후 로그아웃해 주세요.</div>
+    <div class="login-hint">승인된 교사 계정으로 로그인해 주세요. 공용 기기에서는 사용 후 로그아웃해 주세요.</div>
   </div></div>`;
 
   document.getElementById('loginForm').onsubmit = async (event) => {
@@ -356,7 +317,7 @@ function signup(errorMessage = '') {
 function pendingApproval() {
   app.innerHTML = `<div class="login"><div class="login-card"><div class="brand-mark">◷</div>
     <h1>승인을 기다리고 있어요</h1>
-    <p>${esc(user.email)} 계정은 관리자 승인 후 출석부를 사용할 수 있습니다.</p>
+    <p>${esc(user.email)} 계정은 관리자 승인 후 사이트 자료를 사용할 수 있습니다.</p>
     <button class="btn" id="pendingLogout">로그아웃</button>
   </div></div>`;
   document.getElementById('pendingLogout').onclick = () => supabase.auth.signOut();
@@ -364,8 +325,7 @@ function pendingApproval() {
 
 function nav() {
   const items = [
-    ['dashboard', '⌂', '대시보드'], ['attendance', '✓', '출석 체크'],
-    ['youths', '♙', '청소년 명단'], ['stats', '▥', '출석 통계'],
+    ['dashboard', '⌂', '대시보드'],
     ['board', '▤', '큐티 나눔'], ['prayer', '♡', '기도·말씀'], ['ideas', '✎', '의견함'], ['photos', '▧', '사진 게시판'], ['calendar', '▦', '캘린더'],
   ];
   if (user?.role === 'admin') items.push(['admin', '⚙', '관리']);
@@ -373,12 +333,12 @@ function nav() {
 }
 
 function pageTitle() {
-  return ({ dashboard: '대시보드', attendance: '출석 체크', youths: '청소년 명단', stats: '출석 통계', board: '큐티 나눔', prayer: '기도·말씀', ideas: '의견함', photos: '사진 게시판', calendar: '캘린더', admin: '관리' })[page];
+  return ({ dashboard: '대시보드', board: '큐티 나눔', prayer: '기도·말씀', ideas: '의견함', photos: '사진 게시판', calendar: '캘린더', admin: '관리' })[page];
 }
 
 function shell(content) {
   app.innerHTML = `<div class="site-shell">
-    <div class="announcement"><div class="site-width"><span class="announcement-tag">함께</span><span>문백교회 청소년부 · 함께 자라고, 함께 기록해요</span><span class="announcement-date">주일 출석과 청소년부 소식을 한곳에서</span></div></div>
+    <div class="announcement"><div class="site-width"><span class="announcement-tag">함께</span><span>문백교회 청소년부 · 함께 자라고, 함께 기록해요</span><span class="announcement-date">예배와 말씀, 청소년부 소식을 한곳에서</span></div></div>
     <div class="utility"><div class="site-width"><span>문백교회 <b>/</b> 청소년부</span><div class="user-chip"><span class="sync-time">${lastLoadedAt ? `최근 갱신 ${new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit' }).format(lastLoadedAt)}` : '공유 자료'}</span><button class="text-btn refresh-btn" id="refreshData" aria-label="최신 데이터 새로고침" title="최신 데이터 새로고침">↻ 새로고침</button><div class="avatar">${esc(user.name.slice(0, 1))}</div><span class="name">${esc(user.name)} · ${user.role === 'admin' ? '관리자' : '교사'}</span><button class="text-btn" id="logout">로그아웃</button></div></div></div>
     <header class="site-header"><div class="site-width"><div class="brand"><div class="brand-mark">✳</div><div><strong>문백교회 청소년부</strong><small>함께 자라고, 함께 기록해요</small></div></div><nav class="nav">${nav()}</nav><div class="approval-mark">● 승인된 교사</div></div></header>
     <main class="main"><section class="content site-width">${content}</section></main>
@@ -414,73 +374,14 @@ function stat(label, note, value, icon) {
 }
 
 function dashboard() {
-  const c = counts();
-  const recentDates = Object.keys(db.attendance).sort().reverse().slice(0, 4);
-  const dates = recentDates.length ? recentDates : [selectedDate];
-  const recent = dates.map((date) => `<div class="list-row"><div class="person"><div class="person-avatar">${new Date(`${date}T12:00:00`).getDate()}</div><div><strong>${fmt(date, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })}</strong><small>출석 ${Object.values(db.attendance[date] || {}).filter((s) => s === '출석').length}명 · 결석 ${Object.values(db.attendance[date] || {}).filter((s) => s === '결석').length}명</small></div></div><button class="text-btn" data-open-date="${date}">기록 보기</button></div>`).join('');
-  const community = [...db.posts].sort((a, b) => `${b.date}-${b.id}`.localeCompare(`${a.date}-${a.id}`)).slice(0, 3);
-  const communityRows = community.map((post) => `<button class="community-row" data-page="${post.image ? 'photos' : 'board'}"><span class="community-kind">${post.image ? '사진' : '큐티'}</span><span class="community-copy"><b>${esc(post.image ? `${post.author}의 사진 나눔` : `${post.author}의 큐티 나눔`)}</b><small>${esc(post.content.replace(/\s+/g, ' ').slice(0, 80))}</small></span><span class="community-count">댓글 ${post.comments.length}</span></button>`).join('');
-  return `${heading(`SUNDAY · ${fmt(selectedDate, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}`, 'Jesus loves you', '예배 준비와 출석 확인, 아이들의 한 주를 함께 살펴봐요.', `<input type="date" class="date-input" id="dashDate" value="${selectedDate}"><button class="btn primary" data-page="attendance">출석 체크 시작 ↗</button>`)}
-    <div class="welcome-feature"><div class="welcome-copy"><img class="jesus-art" src="jesus-youth.jpg" alt="예수님과 함께 웃는 어린이들"><span class="feature-kicker">SUNDAY · YOUTH MINISTRY</span><h2>한 사람 한 사람,<br>사랑으로 기억해요</h2><p>함께 예배하고 서로의 한 주를 살피는 문백교회 청소년부</p><button class="feature-link" data-page="attendance">예배 출석 기록하기 <span>↗</span></button><div class="feature-dots"><i></i><i></i><i></i></div></div><div class="feature-side"><img class="church-art" src="church-youth.jpg" alt="따뜻한 빛이 비치는 작은 교회"><span>선택한 예배</span><strong>${fmt(selectedDate, { month: 'long', day: 'numeric', weekday: 'long' })}</strong><div class="feature-count"><b>${c['출석']}</b><small>명 출석 확인</small></div><span class="feature-cross">✳</span></div></div>
-    <div class="quick-section"><div class="quick-title"><div><span class="eyebrow">QUICK ACCESS</span><h2>필요한 메뉴를 바로 찾으세요</h2></div><p>예배 준비부터 말씀과 학생 의견까지</p></div><div class="quick-grid"><button class="quick-card quick-primary" data-page="attendance"><span>01　ATTENDANCE</span><b>주일 출석 체크</b><small>예배 참석 현황을 기록해요</small><i>↗</i></button><button class="quick-card" data-page="youths"><span>02　PEOPLE</span><b>청소년 명단</b><small>재적과 출석 이력을 확인해요</small><i>↗</i></button><button class="quick-card" data-page="stats"><span>03　INSIGHTS</span><b>출석 통계</b><small>월별 기록을 살펴봐요</small><i>↗</i></button><button class="quick-card" data-page="calendar"><span>04　CALENDAR</span><b>청소년부 일정</b><small>예배와 모임을 확인해요</small><i>↗</i></button><button class="quick-card" data-page="board"><span>05　DAILY QT</span><b>큐티 나눔</b><small>말씀과 삶을 나눠요</small><i>↗</i></button><button class="quick-card" data-page="photos"><span>06　PHOTO BOARD</span><b>사진 게시판</b><small>함께한 순간을 기록해요</small><i>↗</i></button><button class="quick-card" data-page="prayer"><span>07　PRAY & REMEMBER</span><b>기도 · 설교 퀴즈</b><small>짧은 기도와 주일 말씀</small><i>↗</i></button><button class="quick-card" data-page="ideas"><span>08　YOUR IDEAS</span><b>학생 의견함</b><small>찬양 · 간식 · 활동 제안</small><i>↗</i></button></div></div>
-    <div class="stats">${stat('재적 청소년', '현재 재적 기준', activeYouth().length, '♙')}${stat('출석', '예배 참석', c['출석'], '✓')}${stat('결석', '안부 확인 필요', c['결석'], '!')}${stat('사전 연락 · 미확인', `사전 연락 ${c['사전 연락']} · 미확인 ${c['미확인']}`, c['사전 연락'] + c['미확인'], '◷')}</div>
-    <div class="grid-two"><div class="panel"><div class="panel-head"><div><h2>선택한 예배 출석 현황</h2><p>${fmt(selectedDate, { year: 'numeric', month: 'long', day: 'numeric' })} 기준 · 재적 ${activeYouth().length}명</p></div><button class="link-btn" data-page="attendance">출석부 열기 →</button></div>
-      ${['출석', '결석', '사전 연락', '미확인'].map((s) => `<div class="progress-row"><span class="label">${s}</span><div class="bar"><i style="width:${activeYouth().length ? (c[s] / activeYouth().length) * 100 : 0}%"></i></div><strong>${c[s]}명</strong></div>`).join('')}
-      <p class="notice">출석률은 출석 ÷ (출석 + 결석 + 사전 연락)으로 계산합니다. 미확인과 기록이 없는 날짜는 분모에서 제외합니다.</p></div>
-      <div class="panel"><div class="panel-head"><div><h2>최근 출석 기록</h2><p>공유 데이터베이스에 저장된 날짜</p></div><button class="link-btn" data-page="stats">통계 보기 →</button></div><div class="list">${recent}</div></div></div>
-    <div class="grid-two home-lower"><div class="panel"><div class="panel-head"><div><h2>이번 주 일정</h2><p>다가오는 청소년부 예배와 모임</p></div><button class="link-btn" data-page="calendar">일정 전체 보기 →</button></div>${eventRows(db.events.filter((e) => e.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3), user.role === 'admin') || '<div class="empty">등록된 일정이 없어요.</div>'}</div><div class="panel"><div class="panel-head"><div><h2>최근 큐티와 사진 나눔</h2><p>함께 남긴 이야기</p></div><button class="link-btn" data-page="board">나눔 보기 →</button></div><div class="community-list">${communityRows || '<div class="empty">아직 올라온 나눔이 없어요.</div>'}</div><div class="community-links"><button class="text-btn" data-page="board">큐티 전체 보기 →</button><button class="text-btn" data-page="photos">사진 게시판 →</button></div></div></div>`;
-}
-
-function attendancePage() {
-  const list = activeYouth().filter((y) => !searchTerm || y.name.includes(searchTerm) || y.group.includes(searchTerm));
-  const c = counts();
-  return `${heading('ATTENDANCE', '주일 출석 체크', '상태를 누르면 공유 출석부에 바로 저장됩니다.', `<input type="date" class="date-input" id="attDate" value="${selectedDate}">`)}
-    <div class="stats">${stat('출석', `재적 ${activeYouth().length}명 기준`, c['출석'], '✓')}${stat('결석', '안부 확인 필요', c['결석'], '!')}${stat('사전 연락', '결석과 별도 집계', c['사전 연락'], '◷')}${stat('미확인', '결석으로 계산하지 않음', c['미확인'], '·')}</div>
-    <div class="panel"><div class="panel-head"><div><h2>${fmt(selectedDate, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}</h2><p>각 상태를 선택하면 공유 저장소에 기록돼요.</p></div><input class="search" id="attSearch" placeholder="이름 또는 반 검색" value="${esc(searchTerm)}"></div>
-      <div class="table-wrap">${list.length ? list.map((y) => `<div class="attendance-row"><div class="attendance-head"><div class="person"><div class="person-avatar">${esc(y.name.slice(0, 1))}</div><div><strong>${esc(y.name)}</strong><small>${esc(y.group || '반 미지정')}</small></div></div><span class="pill ${statusClass(record(y.id))}">${record(y.id)}</span></div><div class="state-group">${['출석', '결석', '사전 연락', '미확인'].map((s) => `<button class="state-btn ${record(y.id) === s ? 'selected' : ''}" data-att="${y.id}" data-status="${s}" aria-label="${esc(y.name)} ${s}">${s}</button>`).join('')}</div></div>`).join('') : '<div class="empty">청소년 명단이 비어 있거나 검색 결과가 없어요.</div>'}</div>
-      <p class="notice">출석 ${c['출석']} · 결석 ${c['결석']} · 사전 연락 ${c['사전 연락']} · 미확인 ${c['미확인']}<br>기록이 없는 상태는 미확인으로 표시되며 결석으로 계산하지 않습니다.</p></div>`;
-}
-
-function latestStatus(id) {
-  const date = Object.keys(db.attendance).filter((d) => db.attendance[d][id]).sort().at(-1);
-  return date ? db.attendance[date][id] : '기록 없음';
-}
-
-function youthsPage() {
-  const youths = db.youths.filter((y) => (rosterFilter === 'all' || (rosterFilter === 'active' ? y.active : !y.active)) && (!searchTerm || y.name.includes(searchTerm) || y.group.includes(searchTerm)));
-  const addButton = user.role === 'admin' ? '<button class="btn primary" id="addYouth">＋ 청소년 등록</button>' : '';
-  return `${heading('PEOPLE', '청소년 명단', '비활성 처리해도 과거 출석 기록은 보존돼요.', addButton)}
-    <div class="panel"><div class="panel-head"><div><h2>청소년 ${youths.length}명</h2><p>이름을 눌러 개인별 출석 이력을 확인하세요.</p></div><div class="actions"><select class="select" id="rosterFilter"><option value="active" ${rosterFilter === 'active' ? 'selected' : ''}>재적</option><option value="inactive" ${rosterFilter === 'inactive' ? 'selected' : ''}>비활성</option><option value="all" ${rosterFilter === 'all' ? 'selected' : ''}>전체</option></select><input class="search" id="youthSearch" placeholder="이름 또는 반 검색" value="${esc(searchTerm)}"></div></div>
-    <div class="table-wrap"><table><thead><tr><th>이름</th><th>반 / 연령</th><th>등록일</th><th>최근 상태</th><th>관리</th></tr></thead><tbody>${youths.map((y) => `<tr><td><button class="text-btn" data-history="${y.id}"><b>${esc(y.name)}</b></button></td><td>${esc(y.group || '—')}</td><td>${y.enrollmentDate || '—'}</td><td><span class="pill ${statusClass(latestStatus(y.id))}">${latestStatus(y.id)}</span></td><td>${user.role === 'admin' ? `<div class="row-actions"><button class="text-btn" data-edit="${y.id}">수정</button><button class="text-btn" data-toggle="${y.id}">${y.active ? '비활성' : '재적 복귀'}</button></div>` : '관리자 전용'}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">표시할 청소년이 없어요.</td></tr>'}</tbody></table></div>
-    <p class="notice">민감 정보는 입력하지 마세요. 출석 기록은 데이터베이스에 공유 저장됩니다.</p></div>`;
-}
-
-function statsPage() {
-  const month = `${monthCursor.getFullYear()}-${String(monthCursor.getMonth() + 1).padStart(2, '0')}`;
-  const dates = Object.keys(db.attendance).filter((date) => date.startsWith(month)).sort();
-  let present = 0;
-  let absent = 0;
-  let denominator = 0;
-  dates.forEach((date) => Object.values(db.attendance[date]).forEach((status) => {
-    if (status === '출석') present += 1;
-    if (status === '결석') absent += 1;
-    if (['출석', '결석', '사전 연락'].includes(status)) denominator += 1;
-  }));
-  const rows = activeYouth().map((y) => {
-    let p = 0; let a = 0; let c = 0;
-    dates.forEach((date) => {
-      const status = db.attendance[date][y.id];
-      if (status === '출석') p += 1;
-      if (status === '결석') a += 1;
-      if (status === '사전 연락') c += 1;
-    });
-    const total = p + a + c;
-    return `<tr><td>${esc(y.name)}</td><td>${p}</td><td>${a}</td><td>${c}</td><td>${total ? `${Math.round((p / total) * 100)}%` : '—'}</td></tr>`;
-  }).join('');
-  return `${heading('REPORTS', '출석 통계', `${monthCursor.getFullYear()}년 ${monthCursor.getMonth() + 1}월 기록을 요약합니다.`, '<button class="btn" id="prevMonth">← 이전</button><button class="btn" id="nextMonth">다음 →</button>')}
-    <div class="stats">${stat('기록된 주일', `${dates.length}개 날짜`, dates.length, '▦')}${stat('출석', '기록 합계', present, '✓')}${stat('결석', '기록 합계', absent, '!')}${stat('출석률', '출석 ÷ 출석·결석·사전 연락', `${denominator ? Math.round((present / denominator) * 100) : 0}%`, '↗')}</div>
-    <div class="panel"><div class="panel-head"><div><h2>청소년별 월간 출석</h2><p>${monthCursor.getFullYear()}년 ${monthCursor.getMonth() + 1}월 · 미확인 및 기록 없음은 분모에서 제외</p></div></div><div class="table-wrap"><table><thead><tr><th>이름</th><th>출석</th><th>결석</th><th>사전 연락</th><th>출석률</th></tr></thead><tbody>${rows}</tbody></table></div><p class="notice">저장된 출석 상태만 집계합니다.</p></div>
-    <div class="panel"><div class="panel-head"><div><h2>월별 출석 추이</h2><p>주일별 출석 인원</p></div></div>${dates.length ? `<div class="progress-list">${dates.map((date) => { const n = Object.values(db.attendance[date]).filter((s) => s === '출석').length; return `<div class="progress-row"><span class="label">${fmt(date, { month: 'short', day: 'numeric' })}</span><div class="bar"><i style="width:${activeYouth().length ? (n / activeYouth().length) * 100 : 0}%"></i></div><strong>${n}명</strong></div>`; }).join('')}</div>` : '<div class="empty">선택한 달에 출석 기록이 아직 없어요.</div>'}</div>`;
+  const nextEvent = db.events.filter((e) => e.date >= todayISO()).sort((a,b) => a.date.localeCompare(b.date))[0];
+  const community = [...db.posts].sort((a,b) => (b.date+'-'+b.id).localeCompare(a.date+'-'+a.id)).slice(0,3);
+  const communityRows = community.map((post) => `<button class="community-row" data-page="${post.image?'photos':'board'}"><span>${post.image?'&#49324;&#51652;':'QT'}</span><b>${esc(post.author)} · ${post.image?'&#49324;&#51652;':'QT'}</b></button>`).join('');
+  const links = [['calendar','01 CALENDAR','&#51068;&#51221;'],['board','02 DAILY QT','QT &#45208;&#45588;'],['photos','03 PHOTO BOARD','&#49324;&#51652;'],['prayer','04 PRAY','&#44592;&#46020; & &#47568;&#50432;'],['ideas','05 YOUR IDEAS','&#54617;&#49373; &#51032;&#44204;&#54632;']];
+  return heading('SUNDAY · YOUTH MINISTRY','Jesus loves you','&#50696;&#48176;&#50752; &#47568;&#50432;, &#54632;&#44760; &#45208;&#45588;&#45716; &#52397;&#49548;&#45380;&#48512;') +
+    '<div class="welcome-feature"><div class="welcome-copy"><img class="jesus-art" src="jesus-youth.jpg" alt="Jesus loves you"><span class="feature-kicker">SUNDAY · YOUTH MINISTRY</span><h2>&#54620; &#49324;&#46988; &#54620; &#49324;&#46988;,<br>&#49324;&#46993;&#51004;&#47196; &#44592;&#50613;&#54644;&#50836;</h2><p>&#54632;&#44760; &#50696;&#48176;&#54616;&#44256; &#49436;&#47196;&#51032; &#54620; &#51452;&#47484; &#49332;&#54196;&#50836;.</p><button class="feature-link" data-page="prayer">&#44592;&#46020;&#50752; &#47568;&#50432; &#45208;&#45588;&#44592; &#8599;</button></div><div class="feature-side"><img class="church-art" src="church-youth.jpg" alt="Church"><span>${nextEvent?'&#45796;&#44032;&#50724;&#45716; &#51068;&#51221;':'&#54632;&#44760;&#54616;&#45716; &#44277;&#46041;&#52404;'}</span><strong>${nextEvent?esc(nextEvent.title):'Jesus loves you'}</strong><div class="feature-count"><b>${nextEvent?fmt(nextEvent.date,{month:'long',day:'numeric'}):'&#54632;&#44760;'}</b><small>${nextEvent?fmt(nextEvent.date,{weekday:'long'}):'&#50696;&#48176;&#54616;&#44256; &#45208;&#45576;&#50836;'}</small></div></div></div>" +
+    '<div class="quick-section"><div class="quick-title"><div><span class="eyebrow">QUICK ACCESS</span><h2>&#54632;&#44760;&#54624; &#44277;&#44036;&#51012; &#52286;&#50500;&#48372;&#49464;&#50836;</h2></div></div><div class="quick-grid">' + links.map(([id,label,title]) => '<button class="quick-card" data-page="'+id+'"><span>'+label+'</span><b>'+title+'</b></button>').join('') + '</div></div>' +
+    '<div class="grid-two home-lower"><div class="panel"><div class="panel-head"><h2>&#51060;&#48264; &#51452; &#51068;&#51221;</h2><button class="link-btn" data-page="calendar">&#51068;&#51221; &#48372;&#44592;</button></div>' + (eventRows(db.events.filter(e=>e.date>=todayISO()).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3),user.role==='admin')||'<div class="empty">&#46321;&#47197;&#46108; &#51068;&#51221;&#51060; &#50630;&#50612;&#50836;.</div>') + '</div><div class="panel"><div class="panel-head"><h2>QT & &#49324;&#51652; &#45208;&#45588;</h2><button class="link-btn" data-page="board">&#48372;&#44592;</button></div><div class="community-list">' + (communityRows||'<div class="empty">&#50500;&#51649; &#45208;&#45588;&#51060; &#50630;&#50612;&#50836;.</div>') + '</div></div></div>';
 }
 
 function boardPage() {
@@ -620,7 +521,7 @@ function adminPage() {
   if (user.role !== 'admin') return '<div class="panel"><div class="empty">관리자만 접근할 수 있어요.</div></div>';
   const rows = db.profiles.map((profile) => `<tr><td>${esc(profile.display_name || '이름 미입력')}</td><td>${esc(profile.email)}</td><td><select class="select" data-role="${profile.user_id}" aria-label="${esc(profile.email)} 권한"><option value="teacher" ${profile.role === 'teacher' ? 'selected' : ''}>교사</option><option value="admin" ${profile.role === 'admin' ? 'selected' : ''}>관리자</option></select></td><td><span class="pill ${profile.is_active ? 'present' : 'unknown'}">${profile.is_active ? '승인됨' : '승인 대기'}</span></td><td><button class="btn small ${profile.is_active ? '' : 'primary'}" data-approve="${profile.user_id}" data-active="${profile.is_active}">${profile.is_active ? '접근 중지' : '승인'}</button></td></tr>`).join('');
   return `${heading('ADMIN', '관리자 설정', '가입 신청을 승인하고 계정 권한을 관리합니다.')}
-    <div class="panel"><div class="panel-head"><div><h2>사용자 계정</h2><p>승인되지 않은 계정은 청소년 정보에 접근할 수 없습니다.</p></div></div><div class="table-wrap"><table><thead><tr><th>이름</th><th>이메일</th><th>권한</th><th>상태</th><th>관리</th></tr></thead><tbody>${rows}</tbody></table></div><p class="notice">최초 관리자 계정은 Supabase SQL Editor에서 한 번 활성화해야 합니다.</p></div>`;
+    <div class="panel"><div class="panel-head"><div><h2>사용자 계정</h2><p>승인된 교사만 내부 자료를 볼 수 있습니다.</p></div></div><div class="table-wrap"><table><thead><tr><th>이름</th><th>이메일</th><th>권한</th><th>상태</th><th>관리</th></tr></thead><tbody>${rows}</tbody></table></div><p class="notice">최초 관리자 계정은 Supabase SQL Editor에서 한 번 활성화해야 합니다.</p></div>`;
 }
 
 function modal(title, body, footer) {
@@ -632,32 +533,6 @@ function modal(title, body, footer) {
 
 function closeModal() {
   document.querySelector('.modal-back')?.remove();
-}
-
-function youthModal(id = '') {
-  const youth = db.youths.find((item) => item.id === id) || {};
-  modal(id ? '청소년 정보 수정' : '청소년 등록', `<form id="youthForm" class="form"><input type="hidden" name="id" value="${esc(id)}"><div class="field full"><label>이름 *</label><input name="name" required maxlength="100" value="${esc(youth.name || '')}" placeholder="이름"></div><div class="field"><label>반 또는 연령 구분</label><input name="group" maxlength="80" value="${esc(youth.group || '')}" placeholder="예: 중등부"></div><div class="field"><label>등록일</label><input name="enrollmentDate" type="date" value="${youth.enrollmentDate || todayISO()}"></div><div class="field full"><label>메모 (민감정보 입력 금지)</label><input name="notes" maxlength="500" value="${esc(youth.notes || '')}"></div></form>`, '<button class="btn" data-close>취소</button><button class="btn primary" id="saveYouth">저장</button>');
-  document.getElementById('saveYouth').onclick = async () => {
-    const form = new FormData(document.getElementById('youthForm'));
-    const name = String(form.get('name')).trim();
-    if (!name) return;
-    const data = { name, group_name: String(form.get('group')).trim(), enrollment_date: form.get('enrollmentDate') || null, notes: String(form.get('notes')).trim() };
-    const youthId = form.get('id');
-    const result = youthId
-      ? await supabase.from('youths').update(data).eq('id', youthId)
-      : await supabase.from('youths').insert({ ...data, is_active: true });
-    if (result.error) { toast('저장하지 못했어요. 권한과 연결을 확인해 주세요.'); return; }
-    closeModal();
-    await refreshAndRender('청소년 정보를 저장했어요.');
-  };
-}
-
-function historyModal(id) {
-  const youth = db.youths.find((item) => item.id === id);
-  const dates = Object.keys(db.attendance).filter((date) => db.attendance[date][id]).sort().reverse();
-  const statuses = dates.map((date) => db.attendance[date][id]);
-  const summary = ['출석', '결석', '사전 연락'].map((status) => `${status} ${statuses.filter((s) => s === status).length}`).join(' · ');
-  modal(`${esc(youth.name)} 출석 이력`, `<p class="muted">${esc(youth.group || '반 미지정')} · ${summary}</p><div class="list">${dates.map((date) => `<div class="list-row"><b style="font-size:12px">${fmt(date, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })}</b><span class="pill ${statusClass(db.attendance[date][id])}">${db.attendance[date][id]}</span></div>`).join('') || '<div class="empty">기록된 출석 이력이 없어요.</div>'}</div>`, '<button class="btn" data-close>닫기</button>');
 }
 
 function postDetailModal(id) {
@@ -822,8 +697,9 @@ async function refreshAndRender(message = '') {
 function render() {
   if (!user && !['prayer', 'ideas'].includes(page)) { login(); return; }
   if (user && !user.isActive) { pendingApproval(); return; }
-  if (page === 'admin' && user.role !== 'admin') page = 'dashboard';
-  const views = { dashboard, attendance: attendancePage, youths: youthsPage, stats: statsPage, board: boardPage, prayer: prayerPage, ideas: ideasPage, photos: photoBoardPage, calendar: calendarPage, admin: adminPage };
+  const validPages = ['dashboard','board','prayer','ideas','photos','calendar','admin'];
+  if (!validPages.includes(page) || (page === 'admin' && user.role !== 'admin')) page = 'dashboard';
+  const views = { dashboard, board: boardPage, prayer: prayerPage, ideas: ideasPage, photos: photoBoardPage, calendar: calendarPage, admin: adminPage };
   const content = views[page]();
   if (user) shell(content);
   else guestShell(content);
@@ -831,45 +707,6 @@ function render() {
 }
 
 function bind() {
-  const dashDate = document.getElementById('dashDate');
-  if (dashDate) dashDate.onchange = () => { selectedDate = dashDate.value; render(); };
-  const attendanceDate = document.getElementById('attDate');
-  if (attendanceDate) attendanceDate.onchange = () => { selectedDate = attendanceDate.value; render(); };
-  const search = document.getElementById('attSearch') || document.getElementById('youthSearch');
-  if (search) search.oninput = () => {
-    searchTerm = search.value;
-    const start = search.selectionStart;
-    render();
-    const next = document.getElementById('attSearch') || document.getElementById('youthSearch');
-    next?.focus();
-    next?.setSelectionRange(start, start);
-  };
-  document.querySelectorAll('[data-att]').forEach((button) => {
-    button.onclick = async () => {
-      const { error } = await supabase.from('attendance').upsert({
-        youth_id: button.dataset.att,
-        attendance_date: selectedDate,
-        status: button.dataset.status,
-        recorded_by: user.id,
-      }, { onConflict: 'youth_id,attendance_date' });
-      if (error) { toast('출석을 저장하지 못했어요. 다시 로그인하거나 관리자에게 문의해 주세요.'); return; }
-      await refreshAndRender('출석 상태를 공유 저장했어요.');
-    };
-  });
-  const roster = document.getElementById('rosterFilter');
-  if (roster) roster.onchange = () => { rosterFilter = roster.value; render(); };
-  document.getElementById('addYouth')?.addEventListener('click', () => youthModal());
-  document.querySelectorAll('[data-edit]').forEach((button) => { button.onclick = () => youthModal(button.dataset.edit); });
-  document.querySelectorAll('[data-toggle]').forEach((button) => {
-    button.onclick = async () => {
-      const youth = db.youths.find((item) => item.id === button.dataset.toggle);
-      const { error } = await supabase.from('youths').update({ is_active: !youth.active }).eq('id', youth.id);
-      if (error) { toast('청소년 정보를 변경하지 못했어요.'); return; }
-      await refreshAndRender(youth.active ? '비활성 처리했어요.' : '재적 상태로 복귀했어요.');
-    };
-  });
-  document.querySelectorAll('[data-history]').forEach((button) => { button.onclick = () => historyModal(button.dataset.history); });
-  document.querySelectorAll('[data-open-date]').forEach((button) => { button.onclick = () => { selectedDate = button.dataset.openDate; page = 'attendance'; render(); }; });
   document.getElementById('prevMonth')?.addEventListener('click', () => { monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() - 1, 1); render(); });
   document.getElementById('nextMonth')?.addEventListener('click', () => { monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 1); render(); });
   document.getElementById('addEvent')?.addEventListener('click', eventModal);
