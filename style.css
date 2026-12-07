@@ -1272,3 +1272,63 @@ body{background:#f4f6f5;color:var(--ink)}
   .feature-side{min-height:140px}
   .feature-side .church-art{right:10px;bottom:10px;width:38%;height:76%}
 }
+
+/* Student participation spaces */
+.login-student{margin:20px 0 12px;padding:16px;border:1px solid #dff0eb;border-radius:13px;background:#f5fbf9}
+.login-student>b{display:block;color:#23423e;font-size:14px}
+.login-student>p{margin:5px 0 12px;color:#758783;font-size:11px;line-height:1.6}
+.login-student>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.login-student .btn{font-size:10px;padding:9px 7px}
+.guest-shell{min-height:100vh;background:#f4f7f5;color:#2d4240}
+.guest-header{width:min(960px,calc(100% - 40px));min-height:76px;margin:auto;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e6eeea}
+.guest-header .brand{display:flex;align-items:center;gap:12px}
+.guest-header .brand strong,.guest-header .brand small{display:block}
+.guest-header .brand strong{font-size:15px;color:#263b3b}
+.guest-header .brand small{margin-top:3px;font-size:10px;color:#889593}
+.guest-nav{width:min(960px,calc(100% - 40px));margin:20px auto 0;display:flex;gap:8px}
+.guest-nav button{padding:11px 16px;border:1px solid #e1ebe7;border-radius:10px;background:#fff;color:#687976;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.guest-nav button.active{border-color:#aee9db;background:#e8f8f4;color:#0b9f84}
+.guest-content{width:min(960px,calc(100% - 40px));margin:24px auto 0;padding-bottom:38px}
+.community-form{margin:0 0 26px;padding:22px 24px;border:1px solid #dceee8;border-radius:16px;background:#fff;box-shadow:0 7px 24px #264b3e08}
+.community-form>label{display:block;font-size:15px;font-weight:800;color:#263f3c}
+.community-form>p{margin:5px 0 15px;color:#7c8b89;font-size:12px}
+.community-form-row{display:flex;gap:9px;align-items:stretch}
+.community-form-row input,.community-form-row select{min-width:0;flex:1;padding:12px 13px;border:1px solid #dfe9e5;border-radius:9px;background:#fff;color:#344845;font:inherit;font-size:13px}
+.community-form-row select{flex:0 0 175px}
+.community-form>small{display:block;margin-top:8px;color:#97a29f;font-size:10px}
+.community-section{margin:25px 0 34px}
+.section-title{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:13px}
+.section-title h2{margin:4px 0;color:#2a4140;font-size:20px}
+.section-title p{margin:0;color:#879492;font-size:11px}
+.submission-list,.sermon-list{display:grid;gap:10px}
+.submission-card,.sermon-card{padding:17px 19px;border:1px solid #e4ece8;border-radius:13px;background:#fff}
+.submission-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#10a68b;font-size:10px;font-weight:700}
+.submission-meta time{color:#9aa6a3;font-weight:500}
+.submission-card>p{margin:10px 0 0;color:#354744;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.submission-review,.sermon-actions{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid #f0f3f1}
+.sermon-card h3{margin:9px 0;color:#263e3b;font-size:18px}
+.sermon-points{display:grid;gap:8px;margin:14px 0 18px;padding-left:23px;color:#40524f;font-size:13px;line-height:1.7}
+.sermon-quiz{padding:14px;border-radius:10px;background:#f3faf7}
+.sermon-quiz>p{margin:8px 0 12px;font-size:14px;font-weight:700;color:#344a47;line-height:1.65}
+.sermon-quiz details{padding-top:9px;border-top:1px solid #deeee8;color:#536763;font-size:12px}
+.sermon-quiz summary{width:max-content;color:#0b9f84;font-weight:700;cursor:pointer}
+.sermon-quiz details>p{margin:8px 0 0;line-height:1.65}
+.guest-privacy{margin:20px 0 0;padding:13px 15px;border-radius:10px;background:#edf5f2;color:#71817d;font-size:10px;line-height:1.7}
+.community-foot-link{padding:14px 0;border-top:1px solid #e5eeea;color:#84928f;font-size:11px}
+@media(max-width:640px){
+  .login-student>div{grid-template-columns:1fr}
+  .guest-header,.guest-nav,.guest-content{width:calc(100% - 28px)}
+  .guest-header{min-height:64px}
+  .guest-header .brand strong{font-size:12px}
+  .guest-nav{margin-top:14px}
+  .guest-nav button{flex:1;padding:10px 6px;font-size:10px}
+  .guest-content{margin-top:17px}
+  .community-form{padding:16px}
+  .community-form-row{flex-direction:column}
+  .community-form-row select{flex:initial;width:100%}
+  .community-form-row .btn{width:100%}
+  .section-title{align-items:flex-start;flex-direction:column}
+  .section-title .btn{width:100%}
+  .submission-card,.sermon-card{padding:14px}
+  .sermon-card h3{font-size:16px}
+}

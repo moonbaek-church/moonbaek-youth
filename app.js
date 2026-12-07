@@ -17,7 +17,7 @@ const fmt = (d, opts = { month: 'long', day: 'numeric', weekday: 'short' }) =>
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[c]));
-const emptyDb = () => ({ youths: [], attendance: {}, posts: [], meditations: [], events: [], profiles: [] });
+const emptyDb = () => ({ youths: [], attendance: {}, posts: [], meditations: [], events: [], profiles: [], sermons: [], submissions: [] });
 
 let user = null;
 let db = emptyDb();
@@ -118,14 +118,16 @@ async function openSession(authUser) {
 }
 
 async function loadData() {
-  const [youthResult, attendanceResult, postResult, commentResult, eventResult] = await Promise.all([
+  const [youthResult, attendanceResult, postResult, commentResult, eventResult, sermonResult, submissionResult] = await Promise.all([
     supabase.from('youths').select('*').order('name'),
     supabase.from('attendance').select('*').order('attendance_date', { ascending: false }),
     supabase.from('board_posts').select('*').order('created_at', { ascending: false }),
     supabase.from('comments').select('*').order('created_at'),
     supabase.from('calendar_events').select('*').order('event_date'),
+    supabase.from('sermon_resources').select('*').order('service_date', { ascending: false }),
+    supabase.from('student_submissions').select('*').order('created_at', { ascending: false }),
   ]);
-  for (const result of [youthResult, attendanceResult, postResult, commentResult, eventResult]) {
+  for (const result of [youthResult, attendanceResult, postResult, commentResult, eventResult, sermonResult, submissionResult]) {
     if (result.error) throw result.error;
   }
 
@@ -179,6 +181,8 @@ async function loadData() {
     description: event.description,
     location: event.location,
   }));
+  db.sermons = sermonResult.data;
+  db.submissions = submissionResult.data;
 
   if (user.role === 'admin') {
     const { data: profiles, error: profileError } = await supabase
@@ -189,6 +193,27 @@ async function loadData() {
     db.profiles = profiles;
   }
   lastLoadedAt = new Date();
+}
+
+async function loadPublicData() {
+  const [sermonResult, submissionResult] = await Promise.all([
+    supabase.from('sermon_resources').select('*').order('service_date', { ascending: false }),
+    supabase.from('student_submissions').select('*').eq('status', 'approved').order('created_at', { ascending: false }),
+  ]);
+  if (sermonResult.error) throw sermonResult.error;
+  if (submissionResult.error) throw submissionResult.error;
+  db.sermons = sermonResult.data;
+  db.submissions = submissionResult.data;
+}
+
+async function openPublicSpace(destination) {
+  page = destination;
+  try {
+    await loadPublicData();
+    render();
+  } catch (error) {
+    login('참여 공간을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }
 }
 
 function login(errorMessage = '') {
@@ -204,6 +229,7 @@ function login(errorMessage = '') {
     </form>
     <button class="text-btn" id="forgotPassword" style="margin-top:14px">비밀번호를 잊으셨나요?</button><br>
     <button class="text-btn" id="showSignup" style="margin-top:16px">처음 오셨나요? 교사 가입 신청</button>
+    <div class="login-student"><b>학생 참여 공간</b><p>짧은 기도 제목과 예배 아이디어를 이름 없이 남길 수 있어요.</p><div><button class="btn" id="openPrayerSpace">한 줄 기도 · 말씀</button><button class="btn" id="openIdeaSpace">찬양 · 간식 · 활동 의견</button></div></div>
     <div class="login-hint">승인된 교사만 청소년 정보와 출석 기록을 볼 수 있어요. 공용 기기에서는 사용 후 로그아웃해 주세요.</div>
   </div></div>`;
 
@@ -220,6 +246,8 @@ function login(errorMessage = '') {
   };
   document.getElementById('forgotPassword').onclick = requestPasswordReset;
   document.getElementById('showSignup').onclick = signup;
+  document.getElementById('openPrayerSpace').onclick = () => openPublicSpace('prayer');
+  document.getElementById('openIdeaSpace').onclick = () => openPublicSpace('ideas');
 }
 
 function requestPasswordReset(errorMessage = '') {
@@ -328,14 +356,14 @@ function nav() {
   const items = [
     ['dashboard', '⌂', '대시보드'], ['attendance', '✓', '출석 체크'],
     ['youths', '♙', '청소년 명단'], ['stats', '▥', '출석 통계'],
-    ['board', '▤', '큐티 나눔'], ['photos', '▧', '사진 게시판'], ['calendar', '▦', '캘린더'],
+    ['board', '▤', '큐티 나눔'], ['prayer', '♡', '기도·말씀'], ['ideas', '✎', '의견함'], ['photos', '▧', '사진 게시판'], ['calendar', '▦', '캘린더'],
   ];
   if (user?.role === 'admin') items.push(['admin', '⚙', '관리']);
   return items.map(([id, icon, label]) => `<button class="${page === id ? 'active' : ''}" data-page="${id}"><span class="ico">${icon}</span>${label}</button>`).join('');
 }
 
 function pageTitle() {
-  return ({ dashboard: '대시보드', attendance: '출석 체크', youths: '청소년 명단', stats: '출석 통계', board: '큐티 나눔', photos: '사진 게시판', calendar: '캘린더', admin: '관리' })[page];
+  return ({ dashboard: '대시보드', attendance: '출석 체크', youths: '청소년 명단', stats: '출석 통계', board: '큐티 나눔', prayer: '기도·말씀', ideas: '의견함', photos: '사진 게시판', calendar: '캘린더', admin: '관리' })[page];
 }
 
 function shell(content) {
@@ -379,7 +407,7 @@ function dashboard() {
   const communityRows = community.map((post) => `<button class="community-row" data-page="${post.image ? 'photos' : 'board'}"><span class="community-kind">${post.image ? '사진' : '큐티'}</span><span class="community-copy"><b>${esc(post.image ? `${post.author}의 사진 나눔` : `${post.author}의 큐티 나눔`)}</b><small>${esc(post.content.replace(/\s+/g, ' ').slice(0, 80))}</small></span><span class="community-count">댓글 ${post.comments.length}</span></button>`).join('');
   return `${heading(`SUNDAY · ${fmt(selectedDate, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}`, 'Jesus loves you', '예배 준비와 출석 확인, 아이들의 한 주를 함께 살펴봐요.', `<input type="date" class="date-input" id="dashDate" value="${selectedDate}"><button class="btn primary" data-page="attendance">출석 체크 시작 ↗</button>`)}
     <div class="welcome-feature"><div class="welcome-copy"><img class="jesus-art" src="jesus-youth.jpg" alt="예수님과 함께 웃는 어린이들"><span class="feature-kicker">SUNDAY · YOUTH MINISTRY</span><h2>한 사람 한 사람,<br>사랑으로 기억해요</h2><p>함께 예배하고 서로의 한 주를 살피는 문백교회 청소년부</p><button class="feature-link" data-page="attendance">예배 출석 기록하기 <span>↗</span></button><div class="feature-dots"><i></i><i></i><i></i></div></div><div class="feature-side"><img class="church-art" src="church-youth.jpg" alt="따뜻한 빛이 비치는 작은 교회"><span>선택한 예배</span><strong>${fmt(selectedDate, { month: 'long', day: 'numeric', weekday: 'long' })}</strong><div class="feature-count"><b>${c['출석']}</b><small>명 출석 확인</small></div><span class="feature-cross">✳</span></div></div>
-    <div class="quick-section"><div class="quick-title"><div><span class="eyebrow">QUICK ACCESS</span><h2>필요한 메뉴를 바로 찾으세요</h2></div><p>예배 준비부터 큐티와 사진 나눔까지</p></div><div class="quick-grid"><button class="quick-card quick-primary" data-page="attendance"><span>01　ATTENDANCE</span><b>주일 출석 체크</b><small>예배 참석 현황을 기록해요</small><i>↗</i></button><button class="quick-card" data-page="youths"><span>02　PEOPLE</span><b>청소년 명단</b><small>재적과 출석 이력을 확인해요</small><i>↗</i></button><button class="quick-card" data-page="stats"><span>03　INSIGHTS</span><b>출석 통계</b><small>월별 기록을 살펴봐요</small><i>↗</i></button><button class="quick-card" data-page="calendar"><span>04　CALENDAR</span><b>청소년부 일정</b><small>예배와 모임을 확인해요</small><i>↗</i></button><button class="quick-card" data-page="board"><span>05　DAILY QT</span><b>큐티 나눔</b><small>말씀과 기도 제목을 나눠요</small><i>↗</i></button><button class="quick-card" data-page="photos"><span>06　PHOTO BOARD</span><b>사진 게시판</b><small>함께한 순간을 기록해요</small><i>↗</i></button></div></div>
+    <div class="quick-section"><div class="quick-title"><div><span class="eyebrow">QUICK ACCESS</span><h2>필요한 메뉴를 바로 찾으세요</h2></div><p>예배 준비부터 말씀과 학생 의견까지</p></div><div class="quick-grid"><button class="quick-card quick-primary" data-page="attendance"><span>01　ATTENDANCE</span><b>주일 출석 체크</b><small>예배 참석 현황을 기록해요</small><i>↗</i></button><button class="quick-card" data-page="youths"><span>02　PEOPLE</span><b>청소년 명단</b><small>재적과 출석 이력을 확인해요</small><i>↗</i></button><button class="quick-card" data-page="stats"><span>03　INSIGHTS</span><b>출석 통계</b><small>월별 기록을 살펴봐요</small><i>↗</i></button><button class="quick-card" data-page="calendar"><span>04　CALENDAR</span><b>청소년부 일정</b><small>예배와 모임을 확인해요</small><i>↗</i></button><button class="quick-card" data-page="board"><span>05　DAILY QT</span><b>큐티 나눔</b><small>말씀과 삶을 나눠요</small><i>↗</i></button><button class="quick-card" data-page="photos"><span>06　PHOTO BOARD</span><b>사진 게시판</b><small>함께한 순간을 기록해요</small><i>↗</i></button><button class="quick-card" data-page="prayer"><span>07　PRAY & REMEMBER</span><b>기도 · 설교 퀴즈</b><small>짧은 기도와 주일 말씀</small><i>↗</i></button><button class="quick-card" data-page="ideas"><span>08　YOUR IDEAS</span><b>학생 의견함</b><small>찬양 · 간식 · 활동 제안</small><i>↗</i></button></div></div>
     <div class="stats">${stat('재적 청소년', '현재 재적 기준', activeYouth().length, '♙')}${stat('출석', '예배 참석', c['출석'], '✓')}${stat('결석', '안부 확인 필요', c['결석'], '!')}${stat('사전 연락 · 미확인', `사전 연락 ${c['사전 연락']} · 미확인 ${c['미확인']}`, c['사전 연락'] + c['미확인'], '◷')}</div>
     <div class="grid-two"><div class="panel"><div class="panel-head"><div><h2>선택한 예배 출석 현황</h2><p>${fmt(selectedDate, { year: 'numeric', month: 'long', day: 'numeric' })} 기준 · 재적 ${activeYouth().length}명</p></div><button class="link-btn" data-page="attendance">출석부 열기 →</button></div>
       ${['출석', '결석', '사전 연락', '미확인'].map((s) => `<div class="progress-row"><span class="label">${s}</span><div class="bar"><i style="width:${activeYouth().length ? (c[s] / activeYouth().length) * 100 : 0}%"></i></div><strong>${c[s]}명</strong></div>`).join('')}
@@ -452,6 +480,99 @@ function photoBoardPage() {
   const photoPosts = [...db.posts].filter((post) => post.image).sort((a, b) => `${b.date}-${b.id}`.localeCompare(`${a.date}-${a.id}`));
   const photos = photoPosts.map((post) => `<article class="photo-post"><button type="button" class="photo-post-image" data-post-detail="${post.id}" aria-label="${esc(post.author)}의 사진 게시글 보기"><img src="${esc(post.image)}" alt="${esc(post.author)}이(가) 올린 사진"><span>사진과 나눔 보기 ↗</span></button><div class="photo-post-copy"><div class="qt-post-meta"><span>${fmt(post.date, { month: 'long', day: 'numeric' })}</span><span>${post.comments.length}개 댓글</span></div><h3>${esc(post.author)}의 사진 나눔</h3><p>${esc(post.content)}</p><div class="photo-post-actions"><button class="text-btn" data-comment="${post.id}">댓글 달기 ↗</button>${(post.authorId === user.id || user.role === 'admin') ? `<button class="text-btn delete-post-btn" data-delete-post="${post.id}">삭제</button>` : ''}</div></div></article>`).join('');
   return `${heading('MOMENTS TOGETHER', '사진 게시판', '청소년부의 소중한 순간을 사진과 이야기로 나눠요.', '<button class="btn primary" id="newPhotoPost">＋ 사진 올리기</button>')}<div class="qt-intro photo-intro"><div><span class="feature-kicker">PHOTO BOARD</span><h2>함께한 순간을<br>사진으로 나눠요</h2><p>사진을 눌러 자세한 이야기와 댓글을 확인해 보세요.</p></div><div class="qt-intro-side"><span>우리의 기록</span><b>함께 웃고<br>함께 자라는 시간</b><span class="qt-cross" aria-hidden="true">✳</span></div></div><div class="photo-board-grid">${photos || '<div class="empty">아직 올라온 사진이 없어요.</div>'}</div>`;
+}
+
+function guestShell(content) {
+  app.innerHTML = `<div class="guest-shell"><header class="guest-header"><div class="brand"><div class="brand-mark">✳</div><div><strong>문백교회 청소년부</strong><small>학생 참여 공간</small></div></div><button class="btn" id="backToLogin">교사 로그인</button></header><nav class="guest-nav"><button data-guest-page="prayer" class="${page === 'prayer' ? 'active' : ''}">한 줄 기도 · 설교 말씀</button><button data-guest-page="ideas" class="${page === 'ideas' ? 'active' : ''}">찬양 · 간식 · 활동 의견</button></nav><main class="guest-content">${content}<p class="guest-privacy">이름 없이 올릴 수 있어요. 주소·전화번호 등 개인정보나 지금 도움이 필요한 급한 이야기는 적지 말고 교사에게 직접 알려 주세요.</p></main></div>`;
+  document.getElementById('backToLogin').onclick = () => { page = 'dashboard'; login(); };
+  document.querySelectorAll('[data-guest-page]').forEach((button) => button.onclick = () => openPublicSpace(button.dataset.guestPage));
+  bindCommunityForms();
+}
+
+const submissionTypeNames = { prayer: '한 줄 기도', song: '찬양 신청곡', snack: '간식 의견', activity: '활동 의견' };
+
+function submissionCard(item, adminMode = false) {
+  const review = adminMode ? `<div class="submission-review"><span class="pill ${item.status === 'approved' ? 'present' : ''}">${item.status === 'approved' ? '공개 중' : item.status === 'pending' ? '확인 대기' : '숨김'}</span>${item.status !== 'approved' ? `<button class="text-btn" data-review-submission="${item.id}" data-status="approved">공개</button>` : ''}${item.status !== 'hidden' ? `<button class="text-btn" data-review-submission="${item.id}" data-status="hidden">숨김</button>` : ''}<button class="text-btn delete-post-btn" data-delete-submission="${item.id}">삭제</button></div>` : '';
+  const date = item.created_at ? fmt(item.created_at.slice(0, 10), { month: 'long', day: 'numeric' }) : '';
+  return `<article class="submission-card"><div class="submission-meta"><span>${esc(submissionTypeNames[item.kind] || '참여 글')}</span><time>${date}</time></div><p>${esc(item.content)}</p>${review}</article>`;
+}
+
+function prayerPage() {
+  const adminMode = user?.role === 'admin';
+  const prayers = db.submissions.filter((item) => item.kind === 'prayer' && (item.status === 'approved' || adminMode));
+  const sermons = db.sermons || [];
+  const manageButton = adminMode ? '<button class="btn primary" id="newSermon">＋ 설교 요약 올리기</button>' : '';
+  const sermonCards = sermons.map((sermon) => `<article class="sermon-card"><div class="submission-meta"><span>${esc(sermon.scripture)}</span><time>${fmt(sermon.service_date, { year: 'numeric', month: 'long', day: 'numeric' })}</time></div><h3>${esc(sermon.title || '주일 설교')}</h3><ol class="sermon-points"><li>${esc(sermon.summary_1)}</li><li>${esc(sermon.summary_2)}</li><li>${esc(sermon.summary_3)}</li></ol><section class="sermon-quiz"><span class="eyebrow">성경 퀴즈</span><p>${esc(sermon.quiz_question)}</p><details><summary>정답 확인</summary><p>${esc(sermon.quiz_answer)}</p></details></section>${adminMode ? `<div class="sermon-actions"><button class="text-btn" data-edit-sermon="${sermon.id}">수정</button><button class="text-btn delete-post-btn" data-delete-sermon="${sermon.id}">삭제</button></div>` : ''}</article>`).join('');
+  const form = `<form id="prayerForm" class="community-form"><label for="prayerText">한 줄 기도 제목</label><p>길게 쓰지 않아도 괜찮아요. 마음을 한 문장으로 적어 주세요.</p><div class="community-form-row"><input id="prayerText" name="content" maxlength="160" required placeholder="예: 친구 관계가 힘들어요"><button class="btn primary" type="submit">기도 제목 올리기</button></div><small><span id="prayerCount">0</span>/160자 · 이름 없이 게시되며 선생님이 확인한 뒤 공개돼요.</small></form>`;
+  const prayerFeed = prayers.length ? prayers.map((item) => submissionCard(item, adminMode)).join('') : '<div class="empty">함께 기도할 제목이 아직 없어요.</div>';
+  return `${heading('PRAY · REMEMBER', '기도와 말씀', '짧은 기도 한 줄과 주일 말씀을 주중에도 함께 기억해요.')}${form}<section class="community-section"><div class="section-title"><div><span class="eyebrow">ONE LINE PRAYER</span><h2>함께 기도해요</h2><p>개인정보 없이 나눌 수 있는 짧은 기도 제목이에요.</p></div></div><div class="submission-list">${prayerFeed}</div></section><section class="community-section"><div class="section-title"><div><span class="eyebrow">SUNDAY MESSAGE</span><h2>설교 요약 & 성경 퀴즈</h2><p>주일 설교 핵심 세 줄과 본문 퀴즈 한 문제를 다시 떠올려요.</p></div>${manageButton}</div><div class="sermon-list">${sermonCards || '<div class="empty">이번 주 설교 요약을 기다리고 있어요.</div>'}</div></section><div class="community-foot-link">말씀을 더 나누고 싶다면 <button class="text-btn" data-page="board">큐티 나눔 보기 →</button></div>`;
+}
+
+function ideasPage() {
+  const adminMode = user?.role === 'admin';
+  const ideas = db.submissions.filter((item) => ['song', 'snack', 'activity'].includes(item.kind) && (item.status === 'approved' || adminMode));
+  const form = `<form id="ideaForm" class="community-form"><label for="ideaKind">무엇을 제안하고 싶나요?</label><p>예배 찬양이나 모임 간식, 함께하고 싶은 활동을 남겨 주세요.</p><div class="community-form-row"><select id="ideaKind" name="kind"><option value="song">찬양 신청곡</option><option value="snack">간식 의견</option><option value="activity">활동 의견</option></select><input id="ideaText" name="content" maxlength="160" required placeholder="예: 이번 주 찬양으로 ... 듣고 싶어요"><button class="btn primary" type="submit">의견 보내기</button></div><small><span id="ideaCount">0</span>/160자 · 이름 없이 제출되고, 확인한 의견만 게시판에 보여요.</small></form>`;
+  const list = ideas.length ? ideas.map((item) => submissionCard(item, adminMode)).join('') : '<div class="empty">새로운 의견을 기다리고 있어요.</div>';
+  return `${heading('YOUR IDEAS', '찬양 · 간식 · 활동 의견함', '함께 예배하고 즐길 아이디어를 편하게 남겨 주세요.')}${form}<section class="community-section"><div class="section-title"><div><span class="eyebrow">IDEAS FROM YOU</span><h2>함께 모은 의견</h2><p>선생님이 확인한 의견을 이곳에 모아둘게요.</p></div></div><div class="submission-list">${list}</div></section>`;
+}
+
+function bindCommunityForms() {
+  const prayerInput = document.getElementById('prayerText');
+  const ideaInput = document.getElementById('ideaText');
+  if (prayerInput) prayerInput.oninput = () => { document.getElementById('prayerCount').textContent = prayerInput.value.length; };
+  if (ideaInput) ideaInput.oninput = () => { document.getElementById('ideaCount').textContent = ideaInput.value.length; };
+  document.getElementById('prayerForm')?.addEventListener('submit', (event) => submitStudentIdea(event, 'prayer'));
+  document.getElementById('ideaForm')?.addEventListener('submit', (event) => submitStudentIdea(event));
+  document.querySelectorAll('[data-review-submission]').forEach((button) => button.onclick = async () => {
+    const { error } = await supabase.from('student_submissions').update({ status: button.dataset.status }).eq('id', button.dataset.reviewSubmission);
+    if (error) { toast('의견 공개 상태를 바꾸지 못했어요.'); return; }
+    await refreshAndRender(button.dataset.status === 'approved' ? '의견을 게시했어요.' : '의견을 숨겼어요.');
+  });
+  document.querySelectorAll('[data-delete-submission]').forEach((button) => button.onclick = async () => {
+    if (!confirm('이 제출 내용을 삭제할까요?')) return;
+    const { error } = await supabase.from('student_submissions').delete().eq('id', button.dataset.deleteSubmission);
+    if (error) { toast('의견을 삭제하지 못했어요.'); return; }
+    await refreshAndRender('제출 내용을 삭제했어요.');
+  });
+  document.getElementById('newSermon')?.addEventListener('click', () => sermonModal());
+  document.querySelectorAll('[data-edit-sermon]').forEach((button) => button.onclick = () => sermonModal(button.dataset.editSermon));
+  document.querySelectorAll('[data-delete-sermon]').forEach((button) => button.onclick = async () => {
+    if (!confirm('이 설교 요약을 삭제할까요?')) return;
+    const { error } = await supabase.from('sermon_resources').delete().eq('id', button.dataset.deleteSermon);
+    if (error) { toast('설교 요약을 삭제하지 못했어요.'); return; }
+    await refreshAndRender('설교 요약을 삭제했어요.');
+  });
+}
+
+async function submitStudentIdea(event, fixedKind = '') {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const content = String(new FormData(form).get('content') || '').trim();
+  const kind = fixedKind || String(new FormData(form).get('kind') || '');
+  if (!content || content.length > 160 || !Object.hasOwn(submissionTypeNames, kind)) return;
+  const cooldownKey = `youth-submission-${kind}`;
+  const lastSent = Number(localStorage.getItem(cooldownKey) || 0);
+  if (Date.now() - lastSent < 30000) { toast('잠시 기다린 뒤 다시 올려 주세요.'); return; }
+  const { error } = await supabase.from('student_submissions').insert({ kind, content });
+  if (error) { toast('제출하지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
+  localStorage.setItem(cooldownKey, String(Date.now()));
+  await refreshAndRender('고마워요. 선생님이 확인한 뒤 공개할게요.');
+}
+
+function sermonModal(id = '') {
+  if (user?.role !== 'admin') return;
+  const sermon = db.sermons.find((item) => item.id === id) || {};
+  modal(id ? '설교 요약 수정' : '설교 요약 올리기', `<form id="sermonForm" class="form"><div class="field"><label>예배 날짜 *</label><input name="service_date" type="date" required value="${sermon.service_date || todayISO()}"></div><div class="field"><label>설교 제목</label><input name="title" maxlength="160" value="${esc(sermon.title || '')}"></div><div class="field"><label>성경 본문 *</label><input name="scripture" maxlength="160" required value="${esc(sermon.scripture || '')}" placeholder="예: 누가복음 15:11-24"></div><div class="field full"><label>설교 핵심 1 *</label><input name="summary_1" maxlength="300" required value="${esc(sermon.summary_1 || '')}"></div><div class="field full"><label>설교 핵심 2 *</label><input name="summary_2" maxlength="300" required value="${esc(sermon.summary_2 || '')}"></div><div class="field full"><label>설교 핵심 3 *</label><input name="summary_3" maxlength="300" required value="${esc(sermon.summary_3 || '')}"></div><div class="field full"><label>성경 퀴즈 *</label><textarea name="quiz_question" maxlength="500" required>${esc(sermon.quiz_question || '')}</textarea></div><div class="field full"><label>정답 *</label><input name="quiz_answer" maxlength="300" required value="${esc(sermon.quiz_answer || '')}"></div></form>`, '<button class="btn" data-close>취소</button><button class="btn primary" id="saveSermon">저장</button>');
+  document.getElementById('saveSermon').onclick = async () => {
+    const form = new FormData(document.getElementById('sermonForm'));
+    const values = Object.fromEntries(['service_date', 'title', 'scripture', 'summary_1', 'summary_2', 'summary_3', 'quiz_question', 'quiz_answer'].map((key) => [key, String(form.get(key) || '').trim()]));
+    const result = id
+      ? await supabase.from('sermon_resources').update(values).eq('id', id)
+      : await supabase.from('sermon_resources').insert({ ...values, created_by: user.id });
+    if (result.error) { toast('설교 요약을 저장하지 못했어요.'); return; }
+    closeModal();
+    await refreshAndRender(id ? '설교 요약을 수정했어요.' : '설교 요약을 올렸어요.');
+  };
 }
 
 function eventRows(events, canManage = false) {
@@ -674,7 +795,8 @@ function deleteEventModal(id) {
 
 async function refreshAndRender(message = '') {
   try {
-    await loadData();
+    if (user) await loadData();
+    else await loadPublicData();
     render();
     if (message) toast(message);
   } catch (error) {
@@ -683,12 +805,14 @@ async function refreshAndRender(message = '') {
 }
 
 function render() {
-  if (!user) { login(); return; }
-  if (!user.isActive) { pendingApproval(); return; }
+  if (!user && !['prayer', 'ideas'].includes(page)) { login(); return; }
+  if (user && !user.isActive) { pendingApproval(); return; }
   if (page === 'admin' && user.role !== 'admin') page = 'dashboard';
-  const views = { dashboard, attendance: attendancePage, youths: youthsPage, stats: statsPage, board: boardPage, photos: photoBoardPage, calendar: calendarPage, admin: adminPage };
-  shell(views[page]());
-  bind();
+  const views = { dashboard, attendance: attendancePage, youths: youthsPage, stats: statsPage, board: boardPage, prayer: prayerPage, ideas: ideasPage, photos: photoBoardPage, calendar: calendarPage, admin: adminPage };
+  const content = views[page]();
+  if (user) shell(content);
+  else guestShell(content);
+  if (user) bind();
 }
 
 function bind() {
@@ -755,6 +879,7 @@ function bind() {
 
   document.getElementById('newPost')?.addEventListener('click', qtPostModal);
   document.getElementById('newPhotoPost')?.addEventListener('click', photoPostModal);
+  if (page === 'prayer' || page === 'ideas') bindCommunityForms();
 
   document.querySelectorAll('[data-comment]').forEach((button) => {
     button.onclick = () => commentModal(button.dataset.comment);
