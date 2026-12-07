@@ -6,6 +6,11 @@ const todayISO = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+const currentSunday = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - d.getDay());
+  return iso(d);
+};
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const nextSunday = (offset = 0) => {
   const d = new Date();
@@ -572,7 +577,7 @@ async function submitStudentIdea(event, fixedKind = '') {
 function sermonModal(id = '') {
   if (user?.role !== 'admin') return;
   const sermon = db.sermons.find((item) => item.id === id) || {};
-  modal(id ? '설교 요약 수정' : '설교 요약 올리기', `<form id="sermonForm" class="form"><div class="field"><label>예배 날짜 *</label><input name="service_date" type="date" required value="${sermon.service_date || todayISO()}"></div><div class="field"><label>설교 제목</label><input name="title" maxlength="160" value="${esc(sermon.title || '')}"></div><div class="field"><label>성경 본문 *</label><input name="scripture" maxlength="160" required value="${esc(sermon.scripture || '')}" placeholder="예: 누가복음 15:11-24"></div><div class="field full"><label>설교 핵심 1 *</label><input name="summary_1" maxlength="300" required value="${esc(sermon.summary_1 || '')}"></div><div class="field full"><label>설교 핵심 2 *</label><input name="summary_2" maxlength="300" required value="${esc(sermon.summary_2 || '')}"></div><div class="field full"><label>설교 핵심 3 *</label><input name="summary_3" maxlength="300" required value="${esc(sermon.summary_3 || '')}"></div><div class="field full"><label>성경 퀴즈 *</label><textarea name="quiz_question" maxlength="500" required>${esc(sermon.quiz_question || '')}</textarea></div><div class="field full"><label>정답 *</label><input name="quiz_answer" maxlength="300" required value="${esc(sermon.quiz_answer || '')}"></div></form>`, '<button class="btn" data-close>취소</button><button class="btn primary" id="saveSermon">저장</button>');
+  modal(id ? '설교 요약 수정' : '설교 요약 올리기', `<form id="sermonForm" class="form"><div class="field"><label>예배 날짜 *</label><input name="service_date" type="date" required value="${sermon.service_date || currentSunday()}"></div><div class="field"><label>설교 제목</label><input name="title" maxlength="160" value="${esc(sermon.title || '')}"></div><div class="field"><label>성경 본문 *</label><input name="scripture" maxlength="160" required value="${esc(sermon.scripture || '')}" placeholder="예: 누가복음 15:11-24"></div><div class="field full"><label>설교 핵심 1 *</label><input name="summary_1" maxlength="300" required value="${esc(sermon.summary_1 || '')}"></div><div class="field full"><label>설교 핵심 2 *</label><input name="summary_2" maxlength="300" required value="${esc(sermon.summary_2 || '')}"></div><div class="field full"><label>설교 핵심 3 *</label><input name="summary_3" maxlength="300" required value="${esc(sermon.summary_3 || '')}"></div><div class="field full"><label>성경 퀴즈 *</label><textarea name="quiz_question" maxlength="500" required>${esc(sermon.quiz_question || '')}</textarea></div><div class="field full"><label>정답 *</label><input name="quiz_answer" maxlength="300" required value="${esc(sermon.quiz_answer || '')}"></div></form>`, '<button class="btn" data-close>취소</button><button class="btn primary" id="saveSermon">저장</button>');
   document.getElementById('saveSermon').onclick = async () => {
     const form = new FormData(document.getElementById('sermonForm'));
     const values = Object.fromEntries(['service_date', 'title', 'scripture', 'summary_1', 'summary_2', 'summary_3', 'quiz_question', 'quiz_answer'].map((key) => [key, String(form.get(key) || '').trim()]));
