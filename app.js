@@ -81,6 +81,8 @@ async function boot() {
   if (recoveryMode) return;
   if (data.session?.user) {
     await openSession(data.session.user);
+  } else if (['prayer', 'ideas'].includes(page)) {
+    await openPublicSpace(page);
   } else {
     login();
   }
@@ -513,7 +515,7 @@ function prayerPage() {
   const sermonCards = sermons.map((sermon) => `<article class="sermon-card"><div class="submission-meta"><span>${esc(sermon.scripture)}</span><time>${fmt(sermon.service_date, { year: 'numeric', month: 'long', day: 'numeric' })}</time></div><h3>${esc(sermon.title || '주일 설교')}</h3><ol class="sermon-points"><li>${esc(sermon.summary_1)}</li><li>${esc(sermon.summary_2)}</li><li>${esc(sermon.summary_3)}</li></ol><section class="sermon-quiz"><span class="eyebrow">성경 퀴즈</span><p>${esc(sermon.quiz_question)}</p><details><summary>정답 확인</summary><p>${esc(sermon.quiz_answer)}</p></details></section>${adminMode ? `<div class="sermon-actions"><button class="text-btn" data-edit-sermon="${sermon.id}">수정</button><button class="text-btn delete-post-btn" data-delete-sermon="${sermon.id}">삭제</button></div>` : ''}</article>`).join('');
   const form = `<form id="prayerForm" class="community-form"><label for="prayerText">한 줄 기도 제목</label><p>길게 쓰지 않아도 괜찮아요. 마음을 한 문장으로 적어 주세요.</p><div class="community-form-row"><input id="prayerText" name="content" maxlength="160" required placeholder="예: 친구 관계가 힘들어요"><button class="btn primary" type="submit">기도 제목 올리기</button></div><small><span id="prayerCount">0</span>/160자 · 이름 없이 게시되며 선생님이 확인한 뒤 공개돼요.</small></form>`;
   const prayerFeed = prayers.length ? prayers.map((item) => submissionCard(item, adminMode)).join('') : '<div class="empty">함께 기도할 제목이 아직 없어요.</div>';
-  return `${heading('PRAY · REMEMBER', '기도와 말씀', '짧은 기도 한 줄과 주일 말씀을 주중에도 함께 기억해요.')}${form}<section class="community-section"><div class="section-title"><div><span class="eyebrow">ONE LINE PRAYER</span><h2>함께 기도해요</h2><p>개인정보 없이 나눌 수 있는 짧은 기도 제목이에요.</p></div></div><div class="submission-list">${prayerFeed}</div></section><section class="community-section"><div class="section-title"><div><span class="eyebrow">SUNDAY MESSAGE</span><h2>설교 요약 & 성경 퀴즈</h2><p>주일 설교 핵심 세 줄과 본문 퀴즈 한 문제를 다시 떠올려요.</p></div>${manageButton}</div><div class="sermon-list">${sermonCards || '<div class="empty">이번 주 설교 요약을 기다리고 있어요.</div>'}</div></section><div class="community-foot-link">말씀을 더 나누고 싶다면 <button class="text-btn" data-page="board">큐티 나눔 보기 →</button></div>`;
+  return `${heading('PRAY · REMEMBER', '기도와 말씀', '짧은 기도 한 줄과 주일 말씀을 주중에도 함께 기억해요.')}${form}<section class="community-section"><div class="section-title"><div><span class="eyebrow">ONE LINE PRAYER</span><h2>함께 기도해요</h2><p>개인정보 없이 나눌 수 있는 짧은 기도 제목이에요.</p></div></div><div class="submission-list">${prayerFeed}</div></section><section class="community-section"><div class="section-title"><div><span class="eyebrow">SUNDAY MESSAGE</span><h2>설교 요약 & 성경 퀴즈</h2><p>주일 설교 핵심 세 줄과 본문 퀴즈 한 문제를 다시 떠올려요.</p></div>${manageButton}</div><div class="sermon-list">${sermonCards || '<div class="empty">이번 주 설교 요약을 기다리고 있어요.</div>'}</div></section>${user ? '<div class="community-foot-link">말씀을 더 나누고 싶다면 <button class="text-btn" data-page="board">큐티 나눔 보기 →</button></div>' : ''}`;
 }
 
 function ideasPage() {
