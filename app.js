@@ -244,7 +244,7 @@ function login(errorMessage = '') {
   app.innerHTML = `<div class="login"><div class="login-card">
     <div class="brand"><div class="brand-mark">✳</div><div><strong>문백교회 청소년부</strong><small>함께 자라고, 함께 기록해요</small></div></div>
     <h1>함께 기록해요</h1>
-    <p>승인된 교사 계정으로 로그인해 주세요.</p>
+    <p>학생과 교사가 함께 사용하는 공간입니다. 승인된 계정으로 로그인해 주세요.</p>
     ${errorMessage ? `<div class="login-hint" role="alert">${esc(errorMessage)}</div>` : ''}
     <form id="loginForm">
       <div class="field"><label for="email">이메일</label><input id="email" type="email" autocomplete="username" required placeholder="이메일 주소"></div>
@@ -252,9 +252,9 @@ function login(errorMessage = '') {
       <button class="btn primary" type="submit" style="width:100%;margin-top:14px">로그인</button>
     </form>
     <button class="text-btn" id="forgotPassword" style="margin-top:14px">비밀번호를 잊으셨나요?</button><br>
-    <button class="text-btn" id="showSignup" style="margin-top:16px">처음 오셨나요? 교사 가입 신청</button>
+    <button class="text-btn" id="showSignup" style="margin-top:16px">처음 오셨나요? 가입 신청</button>
     <div class="login-student"><b>학생 참여 공간</b><p>짧은 기도 제목과 예배 아이디어를 이름 없이 남길 수 있어요.</p><div><button class="btn" id="openPrayerSpace">한 줄 기도 · 말씀</button><button class="btn" id="openIdeaSpace">찬양 · 간식 · 활동 의견</button></div></div>
-    <div class="login-hint">승인된 교사 계정으로 로그인해 주세요. 공용 기기에서는 사용 후 로그아웃해 주세요.</div>
+    <div class="login-hint">학생·교사 계정은 관리자 승인 후 사용할 수 있어요. 공용 기기에서는 사용 후 로그아웃해 주세요.</div>
   </div></div>`;
 
   document.getElementById('loginForm').onsubmit = async (event) => {
@@ -328,9 +328,9 @@ function passwordRecovery(errorMessage = '') {
 
 function signup(errorMessage = '') {
   app.innerHTML = `<div class="login"><div class="login-card">
-    <div class="brand"><div class="brand-mark">✳</div><div><strong>문백교회 청소년부</strong><small>교사 가입 신청</small></div></div>
-    <h1>교사 계정 신청</h1>
-    <p>관리자 승인 후 로그인할 수 있습니다.</p>
+    <div class="brand"><div class="brand-mark">✳</div><div><strong>문백교회 청소년부</strong><small>계정 가입 신청</small></div></div>
+    <h1>계정 가입 신청</h1>
+    <p>학생과 교사 모두 신청할 수 있으며, 관리자 승인 후 로그인할 수 있어요.</p>
     ${errorMessage ? `<div class="login-hint" role="alert">${esc(errorMessage)}</div>` : ''}
     <form id="signupForm">
       <div class="field"><label for="displayName">이름</label><input id="displayName" required maxlength="80" autocomplete="name"></div>
@@ -392,8 +392,8 @@ function pageTitle() {
 function shell(content) {
   app.innerHTML = `<div class="site-shell">
     <div class="announcement"><div class="site-width"><span class="announcement-tag">함께</span><span>문백교회 청소년부 · 함께 자라고, 함께 기록해요</span><span class="announcement-date">예배와 말씀, 청소년부 소식을 한곳에서</span></div></div>
-    <div class="utility"><div class="site-width"><span>문백교회 <b>/</b> 청소년부</span><div class="user-chip"><span class="sync-time">${lastLoadedAt ? `최근 갱신 ${new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit' }).format(lastLoadedAt)}` : '공유 자료'}</span><button class="text-btn refresh-btn" id="refreshData" aria-label="최신 데이터 새로고침" title="최신 데이터 새로고침">↻ 새로고침</button><div class="avatar">${esc(user.name.slice(0, 1))}</div><span class="name">${esc(user.name)} · ${user.role === 'admin' ? '관리자' : '교사'}</span><button class="text-btn" id="logout">로그아웃</button></div></div></div>
-    <header class="site-header"><div class="site-width"><div class="brand"><div class="brand-mark">✳</div><div><strong>문백교회 청소년부</strong><small>함께 자라고, 함께 기록해요</small></div></div><nav class="nav">${nav()}</nav><div class="approval-mark">● 승인된 교사</div></div></header>
+    <div class="utility"><div class="site-width"><span>문백교회 <b>/</b> 청소년부</span><div class="user-chip"><span class="sync-time">${lastLoadedAt ? `최근 갱신 ${new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit' }).format(lastLoadedAt)}` : '공유 자료'}</span><button class="text-btn refresh-btn" id="refreshData" aria-label="최신 데이터 새로고침" title="최신 데이터 새로고침">↻ 새로고침</button><div class="avatar">${esc(user.name.slice(0, 1))}</div><span class="name">${esc(user.name)} · ${user.role === 'admin' ? '관리자' : '학생·교사'}</span><button class="text-btn" id="logout">로그아웃</button></div></div></div>
+    <header class="site-header"><div class="site-width"><div class="brand"><div class="brand-mark">✳</div><div><strong>문백교회 청소년부</strong><small>함께 자라고, 함께 기록해요</small></div></div><nav class="nav">${nav()}</nav><div class="approval-mark">● 승인된 계정</div></div></header>
     <main class="main"><section class="content site-width">${content}</section></main>
   </div>`;
   document.querySelectorAll('[data-page]').forEach((button) => {
@@ -467,7 +467,7 @@ function photoBoardPage() {
 }
 
 function guestShell(content) {
-  app.innerHTML = `<div class="guest-shell"><header class="guest-header"><div class="brand"><div class="brand-mark">✳</div><div><strong>문백교회 청소년부</strong><small>학생 참여 공간</small></div></div><button class="btn" id="backToLogin">교사 로그인</button></header><nav class="guest-nav"><button data-guest-page="prayer" class="${page === 'prayer' ? 'active' : ''}">한 줄 기도 · 설교 말씀</button><button data-guest-page="ideas" class="${page === 'ideas' ? 'active' : ''}">찬양 · 간식 · 활동 의견</button></nav><main class="guest-content">${content}<p class="guest-privacy">이름 없이 올릴 수 있어요. 주소·전화번호 등 개인정보나 지금 도움이 필요한 급한 이야기는 적지 말고 교사에게 직접 알려 주세요.</p></main></div>`;
+  app.innerHTML = `<div class="guest-shell"><header class="guest-header"><div class="brand"><div class="brand-mark">✳</div><div><strong>문백교회 청소년부</strong><small>학생 참여 공간</small></div></div><button class="btn" id="backToLogin">계정 로그인</button></header><nav class="guest-nav"><button data-guest-page="prayer" class="${page === 'prayer' ? 'active' : ''}">한 줄 기도 · 설교 말씀</button><button data-guest-page="ideas" class="${page === 'ideas' ? 'active' : ''}">찬양 · 간식 · 활동 의견</button></nav><main class="guest-content">${content}<p class="guest-privacy">이름 없이 올릴 수 있어요. 주소·전화번호 등 개인정보나 지금 도움이 필요한 급한 이야기는 적지 말고 교사에게 직접 알려 주세요.</p></main></div>`;
   document.getElementById('backToLogin').onclick = () => { page = 'dashboard'; window.history.replaceState(null, '', window.location.pathname); login(); };
   document.querySelectorAll('[data-guest-page]').forEach((button) => button.onclick = () => openPublicSpace(button.dataset.guestPage));
   bindCommunityForms();
@@ -589,9 +589,9 @@ function calendarPage() {
 
 function adminPage() {
   if (user.role !== 'admin') return '<div class="panel"><div class="empty">관리자만 접근할 수 있어요.</div></div>';
-  const rows = db.profiles.map((profile) => `<tr><td>${esc(profile.display_name || '이름 미입력')}</td><td>${esc(profile.email)}</td><td><select class="select" data-role="${profile.user_id}" aria-label="${esc(profile.email)} 권한"><option value="teacher" ${profile.role === 'teacher' ? 'selected' : ''}>교사</option><option value="admin" ${profile.role === 'admin' ? 'selected' : ''}>관리자</option></select></td><td><span class="pill ${profile.is_active ? 'present' : 'unknown'}">${profile.is_active ? '승인됨' : '승인 대기'}</span></td><td><button class="btn small ${profile.is_active ? '' : 'primary'}" data-approve="${profile.user_id}" data-active="${profile.is_active}">${profile.is_active ? '접근 중지' : '승인'}</button></td></tr>`).join('');
+  const rows = db.profiles.map((profile) => `<tr><td>${esc(profile.display_name || '이름 미입력')}</td><td>${esc(profile.email)}</td><td><select class="select" data-role="${profile.user_id}" aria-label="${esc(profile.email)} 권한"><option value="teacher" ${profile.role === 'teacher' ? 'selected' : ''}>학생·교사</option><option value="admin" ${profile.role === 'admin' ? 'selected' : ''}>관리자</option></select></td><td><span class="pill ${profile.is_active ? 'present' : 'unknown'}">${profile.is_active ? '승인됨' : '승인 대기'}</span></td><td><button class="btn small ${profile.is_active ? '' : 'primary'}" data-approve="${profile.user_id}" data-active="${profile.is_active}">${profile.is_active ? '접근 중지' : '승인'}</button></td></tr>`).join('');
   return `${heading('계정 관리', '관리자 설정', '가입 신청을 승인하고 계정 권한을 관리합니다.')}
-    <div class="panel"><div class="panel-head"><div><h2>사용자 계정</h2><p>승인된 교사만 내부 자료를 볼 수 있습니다.</p></div></div><div class="table-wrap"><table><thead><tr><th>이름</th><th>이메일</th><th>권한</th><th>상태</th><th>관리</th></tr></thead><tbody>${rows}</tbody></table></div><p class="notice">최초 관리자 계정은 Supabase SQL Editor에서 한 번 활성화해야 합니다.</p></div>`;
+    <div class="panel"><div class="panel-head"><div><h2>사용자 계정</h2><p>승인된 학생·교사 계정만 내부 자료를 볼 수 있습니다.</p></div></div><div class="table-wrap"><table><thead><tr><th>이름</th><th>이메일</th><th>권한</th><th>상태</th><th>관리</th></tr></thead><tbody>${rows}</tbody></table></div><p class="notice">최초 관리자 계정은 Supabase SQL Editor에서 한 번 활성화해야 합니다.</p></div>`;
 }
 
 function modal(title, body, footer) {
