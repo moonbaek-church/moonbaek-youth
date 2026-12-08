@@ -29,16 +29,18 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
 const emptyDb = () => ({ posts: [], meditations: [], events: [], profiles: [], sermons: [], submissions: [] });
 
 async function uploadMeditationPhoto(path, file, onProgress = () => {}) {
+  const standardUpload = () => supabase.storage.from('meditations').upload(path, file, { contentType: file.type, cacheControl: '3600', upsert: false });
   if (file.size <= RESUMABLE_UPLOAD_THRESHOLD) {
-    return supabase.storage.from('meditations').upload(path, file, { contentType: file.type, cacheControl: '3600', upsert: false });
+    return standardUpload();
   }
 
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !session) return { error: sessionError || new Error('로그인이 필요해요.') };
 
+  let resumableResult;
   try {
     const { Upload } = await import('https://esm.sh/tus-js-client@4');
-    return await new Promise((resolve) => {
+    resumableResult = await new Promise((resolve) => {
       const upload = new Upload(file, {
         endpoint: 'https://elegzmisbutmfbggswax.storage.supabase.co/storage/v1/upload/resumable',
         retryDelays: [0, 3000, 5000, 10000, 20000],
@@ -67,8 +69,12 @@ async function uploadMeditationPhoto(path, file, onProgress = () => {}) {
       }).catch((error) => resolve({ error }));
     });
   } catch (error) {
-    return { error };
+    resumableResult = { error };
   }
+
+  if (!resumableResult?.error) return resumableResult;
+  console.warn('Resumable photo upload failed; retrying with a standard upload.', resumableResult.error);
+  return standardUpload();
 }
 
 let user = null;
@@ -687,7 +693,7 @@ function photoPostModal() {
     const extension = file.type.split('/')[1].replace('jpeg', 'jpg');
     const imagePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
     const { error: uploadError } = await uploadMeditationPhoto(imagePath, file, (percent) => { document.getElementById('photoUploadProgress').textContent = `사진을 올리고 있어요 · ${percent}%`; });
-    if (uploadError) { toast('사진을 올리지 못했어요.'); return; }
+    if (uploadError) { console.error('Photo upload failed:', uploadError); toast('사진을 올리지 못했어요. 저장 공간 한도나 연결을 확인해 주세요.'); return; }
     const { error } = await supabase.from('board_posts').insert({ author_id: user.id, author_name: user.name, post_date: todayISO(), category: '사진 나눔', content, image_path: imagePath });
     if (error) {
       await supabase.storage.from('meditations').remove([imagePath]);
