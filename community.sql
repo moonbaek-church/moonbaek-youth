@@ -39,7 +39,10 @@ create policy "student_submissions_admin_read" on public.student_submissions
 
 drop policy if exists "student_submissions_public_insert" on public.student_submissions;
 create policy "student_submissions_public_insert" on public.student_submissions
-  for insert to anon, authenticated with check (status = 'pending');
+  for insert to anon, authenticated with check (
+    (kind = 'prayer' and status = 'pending')
+    or (kind in ('song', 'snack', 'activity') and status = 'approved')
+  );
 
 drop policy if exists "student_submissions_admin_update" on public.student_submissions;
 create policy "student_submissions_admin_update" on public.student_submissions

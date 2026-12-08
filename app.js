@@ -495,9 +495,9 @@ function prayerPage() {
 function ideasPage() {
   const adminMode = user?.role === 'admin';
   const ideas = db.submissions.filter((item) => ['song', 'snack', 'activity'].includes(item.kind) && (item.status === 'approved' || adminMode));
-  const form = `<form id="ideaForm" class="community-form"><label for="ideaKind">무엇을 제안하고 싶나요?</label><p>예배 찬양이나 모임 간식, 함께하고 싶은 활동을 남겨 주세요.</p><div class="community-form-row"><select id="ideaKind" name="kind"><option value="song">찬양 신청곡</option><option value="snack">간식 의견</option><option value="activity">활동 의견</option></select><input id="ideaText" name="content" maxlength="160" required placeholder="예: 이번 주 찬양으로 ... 듣고 싶어요"><button class="btn primary" type="submit">의견 보내기</button></div><small><span id="ideaCount">0</span>/160자 · 이름 없이 제출되고, 확인한 의견만 게시판에 보여요.</small></form>`;
+  const form = `<form id="ideaForm" class="community-form"><label for="ideaKind">무엇을 제안하고 싶나요?</label><p>예배 찬양이나 모임 간식, 함께하고 싶은 활동을 남겨 주세요.</p><div class="community-form-row"><select id="ideaKind" name="kind"><option value="song">찬양 신청곡</option><option value="snack">간식 의견</option><option value="activity">활동 의견</option></select><input id="ideaText" name="content" maxlength="160" required placeholder="예: 이번 주 찬양으로 ... 듣고 싶어요"><button class="btn primary" type="submit">의견 보내기</button></div><small><span id="ideaCount">0</span>/160자 · 이름 없이 제출되고, 모두에게 바로 공개돼요.</small></form>`;
   const list = ideas.length ? ideas.map((item) => submissionCard(item, adminMode)).join('') : '<div class="empty">새로운 의견을 기다리고 있어요.</div>';
-  return `${heading('학생 의견', '찬양 · 간식 · 활동 의견함', '함께 예배하고 즐길 아이디어를 편하게 남겨 주세요.')}${form}<section class="community-section"><div class="section-title"><div><span class="eyebrow">여러분의 의견</span><h2>함께 모은 의견</h2><p>선생님이 확인한 의견을 이곳에 모아둘게요.</p></div></div><div class="submission-list">${list}</div></section>`;
+  return `${heading('학생 의견', '찬양 · 간식 · 활동 의견함', '함께 예배하고 즐길 아이디어를 편하게 남겨 주세요.')}${form}<section class="community-section"><div class="section-title"><div><span class="eyebrow">여러분의 의견</span><h2>함께 모은 의견</h2><p>올라온 의견을 모두가 함께 볼 수 있어요.</p></div></div><div class="submission-list">${list}</div></section>`;
 }
 
 function bindCommunityForms() {
@@ -537,10 +537,11 @@ async function submitStudentIdea(event, fixedKind = '') {
   const cooldownKey = `youth-submission-${kind}`;
   const lastSent = Number(localStorage.getItem(cooldownKey) || 0);
   if (Date.now() - lastSent < 30000) { toast('잠시 기다린 뒤 다시 올려 주세요.'); return; }
-  const { error } = await supabase.from('student_submissions').insert({ kind, content });
+  const status = kind === 'prayer' ? 'pending' : 'approved';
+  const { error } = await supabase.from('student_submissions').insert({ kind, content, status });
   if (error) { toast('제출하지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
   localStorage.setItem(cooldownKey, String(Date.now()));
-  await refreshAndRender('고마워요. 선생님이 확인한 뒤 공개할게요.');
+  await refreshAndRender(kind === 'prayer' ? '고마워요. 선생님이 확인한 뒤 공개할게요.' : '고마워요. 의견을 모두와 나눴어요.');
 }
 
 function sermonModal(id = '') {
