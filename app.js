@@ -1,4 +1,8 @@
-import { supabase } from './supabase-client.js';
+import { supabase, supabasePublishableKey } from './supabase-client.js?v=storage-50mb-20261208';
+
+const MAX_PHOTO_SIZE_MB = 50;
+const MAX_PHOTO_SIZE = MAX_PHOTO_SIZE_MB * 1024 * 1024;
+const RESUMABLE_UPLOAD_THRESHOLD = 6 * 1024 * 1024;
 
 const app = document.getElementById('app');
 const toastEl = document.getElementById('toast');
@@ -23,6 +27,49 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[c]));
 const emptyDb = () => ({ posts: [], meditations: [], events: [], profiles: [], sermons: [], submissions: [] });
+
+async function uploadMeditationPhoto(path, file, onProgress = () => {}) {
+  if (file.size <= RESUMABLE_UPLOAD_THRESHOLD) {
+    return supabase.storage.from('meditations').upload(path, file, { contentType: file.type, cacheControl: '3600', upsert: false });
+  }
+
+  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !session) return { error: sessionError || new Error('로그인이 필요해요.') };
+
+  try {
+    const { Upload } = await import('https://esm.sh/tus-js-client@4');
+    return await new Promise((resolve) => {
+      const upload = new Upload(file, {
+        endpoint: 'https://elegzmisbutmfbggswax.storage.supabase.co/storage/v1/upload/resumable',
+        retryDelays: [0, 3000, 5000, 10000, 20000],
+        headers: {
+          authorization: `Bearer ${session.access_token}`,
+          apikey: supabasePublishableKey,
+          'x-upsert': 'false',
+        },
+        uploadDataDuringCreation: true,
+        removeFingerprintOnSuccess: true,
+        chunkSize: RESUMABLE_UPLOAD_THRESHOLD,
+        metadata: {
+          bucketName: 'meditations',
+          objectName: path,
+          contentType: file.type,
+          cacheControl: '3600',
+        },
+        onProgress: (bytesUploaded, bytesTotal) => onProgress(Math.round((bytesUploaded / bytesTotal) * 100)),
+        onError: (error) => resolve({ error }),
+        onSuccess: () => resolve({ data: { path }, error: null }),
+      });
+
+      upload.findPreviousUploads().then((previousUploads) => {
+        if (previousUploads.length) upload.resumeFromPreviousUpload(previousUploads[0]);
+        upload.start();
+      }).catch((error) => resolve({ error }));
+    });
+  } catch (error) {
+    return { error };
+  }
+}
 
 let user = null;
 let db = emptyDb();
@@ -596,7 +643,7 @@ function commentModal(postId) {
 }
 
 function qtPostModal() {
-  modal('오늘의 큐티 나눔', `<form id="qtPostForm" class="form"><div class="field"><label for="qtCategory">나눔 주제</label><select id="qtCategory" name="category"><option>오늘의 묵상</option><option>함께 기도해요</option><option>감사 나눔</option></select></div><div class="field"><label for="qtVerse">말씀 본문 (선택)</label><input id="qtVerse" name="verse" maxlength="160" placeholder="예: 시편 23편 1절"></div><div class="field full"><label for="qtReflection">말씀을 읽고 마음에 남은 점 *</label><textarea id="qtReflection" name="reflection" required maxlength="7500" placeholder="오늘 말씀을 통해 느낀 점이나 삶의 이야기를 나눠 주세요."></textarea></div><div class="field full"><label for="qtPrayer">함께 나눌 기도 (선택)</label><textarea id="qtPrayer" name="prayer" maxlength="2000" placeholder="함께 기도하고 싶은 내용을 적어 주세요."></textarea></div><div class="field full"><label for="qtImage">사진 자료 (선택 · JPG, PNG, WebP 5MB 이하)</label><input id="qtImage" name="image" type="file" accept="image/jpeg,image/png,image/webp"><small class="helper">말씀 구절이나 묵상과 함께 나눌 사진을 첨부할 수 있어요.</small></div></form>`, '<button class="btn" data-close>취소</button><button class="btn primary" id="saveQtPost">나눔 올리기</button>');
+  modal('오늘의 큐티 나눔', `<form id="qtPostForm" class="form"><div class="field"><label for="qtCategory">나눔 주제</label><select id="qtCategory" name="category"><option>오늘의 묵상</option><option>함께 기도해요</option><option>감사 나눔</option></select></div><div class="field"><label for="qtVerse">말씀 본문 (선택)</label><input id="qtVerse" name="verse" maxlength="160" placeholder="예: 시편 23편 1절"></div><div class="field full"><label for="qtReflection">말씀을 읽고 마음에 남은 점 *</label><textarea id="qtReflection" name="reflection" required maxlength="7500" placeholder="오늘 말씀을 통해 느낀 점이나 삶의 이야기를 나눠 주세요."></textarea></div><div class="field full"><label for="qtPrayer">함께 나눌 기도 (선택)</label><textarea id="qtPrayer" name="prayer" maxlength="2000" placeholder="함께 기도하고 싶은 내용을 적어 주세요."></textarea></div><div class="field full"><label for="qtImage">사진 자료 (선택 · JPG, PNG, WebP ${MAX_PHOTO_SIZE_MB}MB 이하)</label><input id="qtImage" name="image" type="file" accept="image/jpeg,image/png,image/webp"><small class="helper">말씀 구절이나 묵상과 함께 나눌 사진을 첨부할 수 있어요.</small><small id="qtUploadProgress" class="helper" aria-live="polite"></small></div></form>`, '<button class="btn" data-close>취소</button><button class="btn primary" id="saveQtPost">나눔 올리기</button>');
   document.getElementById('saveQtPost').onclick = async () => {
     const form = new FormData(document.getElementById('qtPostForm'));
     const qtForm = document.getElementById('qtPostForm');
@@ -604,8 +651,8 @@ function qtPostModal() {
     const reflection = String(form.get('reflection')).trim();
     if (!reflection) return;
     const file = form.get('image');
-    if (file?.size && (file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
-      toast('JPG, PNG, WebP 형식의 5MB 이하 사진을 선택해 주세요.');
+    if (file?.size && (file.size > MAX_PHOTO_SIZE || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
+      toast(`JPG, PNG, WebP 형식의 ${MAX_PHOTO_SIZE_MB}MB 이하 사진을 선택해 주세요.`);
       return;
     }
     const verse = String(form.get('verse')).trim();
@@ -615,7 +662,7 @@ function qtPostModal() {
     if (file?.size) {
       const extension = file.type.split('/')[1].replace('jpeg', 'jpg');
       imagePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from('meditations').upload(imagePath, file, { contentType: file.type, upsert: false });
+      const { error: uploadError } = await uploadMeditationPhoto(imagePath, file, (percent) => { document.getElementById('qtUploadProgress').textContent = `사진을 올리고 있어요 · ${percent}%`; });
       if (uploadError) { toast('사진을 올리지 못했어요. 사진 형식과 저장 공간 권한을 확인해 주세요.'); return; }
     }
     const { error } = await supabase.from('board_posts').insert({ author_id: user.id, author_name: user.name, post_date: todayISO(), category: form.get('category'), content, image_path: imagePath });
@@ -627,19 +674,19 @@ function qtPostModal() {
 }
 
 function photoPostModal() {
-  modal('사진 게시판에 올리기', `<form id="photoPostForm" class="form"><div class="field full"><label for="photoUpload">사진 선택 (JPG·PNG·WebP, 5MB 이하) *</label><input id="photoUpload" name="image" type="file" accept="image/jpeg,image/png,image/webp" required></div><div class="field full"><label for="photoCaption">사진 이야기 *</label><textarea id="photoCaption" name="content" required maxlength="10000" placeholder="이 사진에 담긴 순간을 나눠 주세요."></textarea></div></form>`, '<button class="btn" data-close>취소</button><button class="btn primary" id="savePhotoPost">사진 올리기</button>');
+  modal('사진 게시판에 올리기', `<form id="photoPostForm" class="form"><div class="field full"><label for="photoUpload">사진 선택 (JPG·PNG·WebP, ${MAX_PHOTO_SIZE_MB}MB 이하) *</label><input id="photoUpload" name="image" type="file" accept="image/jpeg,image/png,image/webp" required><small id="photoUploadProgress" class="helper" aria-live="polite"></small></div><div class="field full"><label for="photoCaption">사진 이야기 *</label><textarea id="photoCaption" name="content" required maxlength="10000" placeholder="이 사진에 담긴 순간을 나눠 주세요."></textarea></div></form>`, '<button class="btn" data-close>취소</button><button class="btn primary" id="savePhotoPost">사진 올리기</button>');
   document.getElementById('savePhotoPost').onclick = async () => {
     const form = document.getElementById('photoPostForm');
     const file = form.elements.image.files[0];
     const content = form.elements.content.value.trim();
     if (!file || !content) { form.reportValidity(); return; }
-    if (file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      toast('JPG, PNG, WebP 형식의 5MB 이하 사진을 선택해 주세요.');
+    if (file.size > MAX_PHOTO_SIZE || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      toast(`JPG, PNG, WebP 형식의 ${MAX_PHOTO_SIZE_MB}MB 이하 사진을 선택해 주세요.`);
       return;
     }
     const extension = file.type.split('/')[1].replace('jpeg', 'jpg');
     const imagePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
-    const { error: uploadError } = await supabase.storage.from('meditations').upload(imagePath, file, { contentType: file.type, upsert: false });
+    const { error: uploadError } = await uploadMeditationPhoto(imagePath, file, (percent) => { document.getElementById('photoUploadProgress').textContent = `사진을 올리고 있어요 · ${percent}%`; });
     if (uploadError) { toast('사진을 올리지 못했어요.'); return; }
     const { error } = await supabase.from('board_posts').insert({ author_id: user.id, author_name: user.name, post_date: todayISO(), category: '사진 나눔', content, image_path: imagePath });
     if (error) {
@@ -655,7 +702,7 @@ function photoPostModal() {
 function editMeditationModal(id) {
   const meditation = db.meditations.find((item) => item.id === id);
   if (!meditation) return;
-  modal('묵상 수정', `<form id="editMedForm" class="form"><div class="field full"><label for="editMedText">묵상 내용 *</label><textarea id="editMedText" name="content" required maxlength="10000">${esc(meditation.content)}</textarea></div><div class="field full"><label for="editMedImage">사진 바꾸기 (선택, JPG·PNG·WebP 5MB 이하)</label><input id="editMedImage" name="image" type="file" accept="image/jpeg,image/png,image/webp"><small class="muted">새 사진을 고르지 않으면 기존 사진을 유지합니다.</small></div></form>`, '<button class="btn" data-close>취소</button><button class="btn primary" id="saveMedEdit">저장</button>');
+  modal('묵상 수정', `<form id="editMedForm" class="form"><div class="field full"><label for="editMedText">묵상 내용 *</label><textarea id="editMedText" name="content" required maxlength="10000">${esc(meditation.content)}</textarea></div><div class="field full"><label for="editMedImage">사진 바꾸기 (선택, JPG·PNG·WebP ${MAX_PHOTO_SIZE_MB}MB 이하)</label><input id="editMedImage" name="image" type="file" accept="image/jpeg,image/png,image/webp"><small class="muted">새 사진을 고르지 않으면 기존 사진을 유지합니다.</small><small id="editMedUploadProgress" class="helper" aria-live="polite"></small></div></form>`, '<button class="btn" data-close>취소</button><button class="btn primary" id="saveMedEdit">저장</button>');
   document.getElementById('saveMedEdit').onclick = async () => {
     const content = document.getElementById('editMedText').value.trim();
     const file = document.getElementById('editMedImage').files[0];
@@ -663,13 +710,13 @@ function editMeditationModal(id) {
     let newImagePath = meditation.imagePath;
     let uploadedPath = null;
     if (file) {
-      if (file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-        toast('JPG, PNG, WebP 형식의 5MB 이하 사진을 선택해 주세요.');
+      if (file.size > MAX_PHOTO_SIZE || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        toast(`JPG, PNG, WebP 형식의 ${MAX_PHOTO_SIZE_MB}MB 이하 사진을 선택해 주세요.`);
         return;
       }
       const extension = file.type.split('/')[1].replace('jpeg', 'jpg');
       uploadedPath = `${user.id}/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from('meditations').upload(uploadedPath, file, { contentType: file.type, upsert: false });
+      const { error: uploadError } = await uploadMeditationPhoto(uploadedPath, file, (percent) => { document.getElementById('editMedUploadProgress').textContent = `새 사진을 올리고 있어요 · ${percent}%`; });
       if (uploadError) { toast('새 사진을 올리지 못했어요.'); return; }
       newImagePath = uploadedPath;
     }
