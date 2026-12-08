@@ -385,7 +385,7 @@ function dashboard() {
   ];
   const linkCards = links.map(([pageId,icon,title,description,cls]) => '<button class="collage-card collage-link '+cls+'" data-page="'+pageId+'">'+emoji(icon)+'<b>'+title+'</b><small>'+description+'</small><span class="collage-arrow">↗</span></button>').join('');
   const eventCards = upcoming.map((event) => '<div class="upcoming-item"><span class="tossface" aria-hidden="true">🌷</span><div><b>'+esc(event.title)+'</b><small>'+fmt(event.date,{month:'long',day:'numeric',weekday:'short'})+(event.location?' · '+esc(event.location):'')+'</small></div></div>').join('');
-  const recentCards = recent.map((post) => '<button class="recent-card" data-page="'+(post.image?'photos':'board')+'">'+emoji(post.image?'📸':'💬')+'<span><b>'+esc(post.author)+'의 '+(post.image?'사진 나눔':'큐티 나눔')+'</b><small>'+esc(post.content.replace(/\s+/g,' ').slice(0,64))+'</small></span></button>').join('');
+  const recentCards = recent.map((post) => { const photoPost = post.category === '사진 나눔'; return '<button class="recent-card" data-page="'+(photoPost?'photos':'board')+'">'+emoji(photoPost?'📸':'💬')+'<span><b>'+esc(post.author)+'의 '+(photoPost?'사진 나눔':'큐티 나눔')+'</b><small>'+esc(post.content.replace(/\s+/g,' ').slice(0,64))+'</small></span></button>'; }).join('');
   return '<div class="dashboard-intro"><span>'+emoji('🌼')+' 문백교회 청소년부</span><h1>하나님의 사랑을 나누는 우리</h1><p>함께 예배하고, 서로를 아끼며 자라요.</p></div>'+
     '<div class="dashboard-collage">'+
       '<div class="collage-card collage-brand">'+emoji('✝️')+'<b>문백교회</b><small>청소년부</small></div>'+ 
@@ -401,14 +401,14 @@ function dashboard() {
 
 function boardPage() {
   const posts = [...db.posts].sort((a, b) => `${b.date}-${b.id}`.localeCompare(`${a.date}-${a.id}`));
-  const qtPosts = posts.filter((post) => !post.image);
-  const qtCards = qtPosts.map((post) => `<article class="qt-post"><div class="qt-post-meta"><span class="pill">${esc(post.category)}</span><span>${fmt(post.date, { year: 'numeric', month: 'long', day: 'numeric' })}</span></div><h3>${esc(post.author)}의 말씀 나눔</h3><p class="qt-post-content">${esc(post.content)}</p><div class="qt-post-bottom"><span>함께 나눈 댓글 ${post.comments.length}개</span><div><button class="text-btn" data-post-detail="${post.id}">댓글 보기</button><button class="text-btn" data-comment="${post.id}">댓글 달기 ↗</button>${(post.authorId === user.id || user.role === 'admin') ? `<button class="text-btn delete-post-btn" data-delete-post="${post.id}">삭제</button>` : ''}</div></div>${post.comments.length ? `<div class="qt-comments">${post.comments.slice(-2).map((comment) => `<div><b>${esc(comment.author)}</b><span>${esc(comment.content)}</span></div>`).join('')}</div>` : ''}</article>`).join('');
+  const qtPosts = posts.filter((post) => post.category !== '사진 나눔');
+  const qtCards = qtPosts.map((post) => `<article class="qt-post"><div class="qt-post-meta"><span class="pill">${esc(post.category)}</span><span>${fmt(post.date, { year: 'numeric', month: 'long', day: 'numeric' })}</span></div><h3>${esc(post.author)}의 말씀 나눔</h3>${post.image ? `<img class="qt-post-image" src="${esc(post.image)}" alt="큐티 나눔에 첨부된 사진">` : ''}<p class="qt-post-content">${esc(post.content)}</p><div class="qt-post-bottom"><span>함께 나눈 댓글 ${post.comments.length}개</span><div><button class="text-btn" data-post-detail="${post.id}">댓글 보기</button><button class="text-btn" data-comment="${post.id}">댓글 달기 ↗</button>${(post.authorId === user.id || user.role === 'admin') ? `<button class="text-btn delete-post-btn" data-delete-post="${post.id}">삭제</button>` : ''}</div></div>${post.comments.length ? `<div class="qt-comments">${post.comments.slice(-2).map((comment) => `<div><b>${esc(comment.author)}</b><span>${esc(comment.content)}</span></div>`).join('')}</div>` : ''}</article>`).join('');
   const qtView = `<div class="qt-intro"><div><span class="feature-kicker">읽고 · 묵상하고 · 나누기</span><h2>말씀을 읽고,<br>마음을 나누어요</h2><p>오늘 마음에 남은 말씀과 삶의 이야기를 함께 나눠요.</p></div><div class="qt-intro-side"><span>함께하는 묵상</span><b>작은 나눔이<br>서로의 믿음을 세워요</b><span class="qt-cross" aria-hidden="true">✳</span></div></div><div class="board-section-head"><div><span class="eyebrow">우리의 큐티</span><h2>우리의 묵상 나눔</h2><p>말씀과 삶을 나누고, 서로를 위해 기도해요.</p></div><button class="btn primary" id="newPost">＋ 큐티 쓰기</button></div><div class="qt-feed">${qtCards || '<div class="empty">첫 번째 큐티 나눔을 기다리고 있어요.</div>'}</div>`;
   return `${heading('큐티 나눔', '큐티 나눔', '오늘 마음에 남은 말씀과 삶의 이야기를 함께 나눠요.')}${qtView}`;
 }
 
 function photoBoardPage() {
-  const photoPosts = [...db.posts].filter((post) => post.image).sort((a, b) => `${b.date}-${b.id}`.localeCompare(`${a.date}-${a.id}`));
+  const photoPosts = [...db.posts].filter((post) => post.category === '사진 나눔' && post.image).sort((a, b) => `${b.date}-${b.id}`.localeCompare(`${a.date}-${a.id}`));
   const photos = photoPosts.map((post) => `<article class="photo-post"><button type="button" class="photo-post-image" data-post-detail="${post.id}" aria-label="${esc(post.author)}의 사진 게시글 보기"><img src="${esc(post.image)}" alt="${esc(post.author)}이(가) 올린 사진"><span>사진과 나눔 보기 ↗</span></button><div class="photo-post-copy"><div class="qt-post-meta"><span>${fmt(post.date, { month: 'long', day: 'numeric' })}</span><span>${post.comments.length}개 댓글</span></div><h3>${esc(post.author)}의 사진 나눔</h3><p>${esc(post.content)}</p><div class="photo-post-actions"><button class="text-btn" data-comment="${post.id}">댓글 달기 ↗</button>${(post.authorId === user.id || user.role === 'admin') ? `<button class="text-btn delete-post-btn" data-delete-post="${post.id}">삭제</button>` : ''}</div></div></article>`).join('');
   return `${heading('함께한 순간', '사진 게시판', '청소년부의 소중한 순간을 사진과 이야기로 나눠요.', '<button class="btn primary" id="newPhotoPost">＋ 사진 올리기</button>')}<div class="qt-intro photo-intro"><div><span class="feature-kicker">사진 게시판</span><h2>함께한 순간을<br>사진으로 나눠요</h2><p>사진을 눌러 자세한 이야기와 댓글을 확인해 보세요.</p></div><div class="qt-intro-side"><span>우리의 기록</span><b>함께 웃고<br>함께 자라는 시간</b><span class="qt-cross" aria-hidden="true">✳</span></div></div><div class="photo-board-grid">${photos || '<div class="empty">아직 올라온 사진이 없어요.</div>'}</div>`;
 }
@@ -558,7 +558,8 @@ function postDetailModal(id) {
   const comments = post.comments.map((comment) => `<div class="comment-row"><b>${esc(comment.author)}</b><p>${esc(comment.content)}</p></div>`).join('');
   const image = post.image ? `<img class="post-detail-image" src="${esc(post.image)}" alt="${esc(post.author)}의 게시 사진">` : '';
   const canManage = post.authorId === user.id || user.role === 'admin';
-  modal(`${post.image ? '사진 나눔' : '큐티 나눔'}`, `<div class="post-detail">${image}<div class="qt-post-meta"><span>${esc(post.author)}</span><span>${fmt(post.date, { year: 'numeric', month: 'long', day: 'numeric' })}</span></div><p class="post-detail-content">${esc(post.content)}</p><section class="comment-thread"><h3>댓글 ${post.comments.length}개</h3>${comments || '<p class="muted">첫 댓글을 남겨 보세요.</p>'}</section></div>`, `<button class="btn" data-close>닫기</button><button class="btn primary" id="detailComment">댓글 달기</button>${post.image && canManage ? '<button class="btn" id="editMeditation">수정</button>' : ''}${canManage ? '<button class="btn danger" id="deletePost">삭제</button>' : ''}`);
+  const isPhotoPost = post.category === '사진 나눔';
+  modal(`${isPhotoPost ? '사진 나눔' : '큐티 나눔'}`, `<div class="post-detail">${image}<div class="qt-post-meta"><span>${esc(post.author)}</span><span>${fmt(post.date, { year: 'numeric', month: 'long', day: 'numeric' })}</span></div><p class="post-detail-content">${esc(post.content)}</p><section class="comment-thread"><h3>댓글 ${post.comments.length}개</h3>${comments || '<p class="muted">첫 댓글을 남겨 보세요.</p>'}</section></div>`, `<button class="btn" data-close>닫기</button><button class="btn primary" id="detailComment">댓글 달기</button>${post.image && canManage ? '<button class="btn" id="editMeditation">수정</button>' : ''}${canManage ? '<button class="btn danger" id="deletePost">삭제</button>' : ''}`);
   document.getElementById('detailComment')?.addEventListener('click', () => commentModal(id));
   document.getElementById('editMeditation')?.addEventListener('click', () => editMeditationModal(id));
   document.getElementById('deletePost')?.addEventListener('click', () => deletePostModal(id));
@@ -567,7 +568,7 @@ function postDetailModal(id) {
 function deletePostModal(id) {
   const post = db.posts.find((item) => item.id === id);
   if (!post || (post.authorId !== user.id && user.role !== 'admin')) return;
-  const kind = post.image ? '사진 게시글' : '큐티 나눔';
+  const kind = post.category === '사진 나눔' ? '사진 게시글' : '큐티 나눔';
   modal(`${kind} 삭제`, `<p class="delete-confirm-copy">이 ${kind}과 댓글 ${post.comments.length}개가 함께 삭제됩니다.${post.image ? ' 게시 사진도 함께 정리합니다.' : ''}<br>삭제한 내용은 복구할 수 없어요.</p>`, '<button class="btn" data-close>취소</button><button class="btn danger" id="confirmDeletePost">삭제하기</button>');
   document.getElementById('confirmDeletePost').onclick = async () => {
     const { error } = await supabase.from('board_posts').delete().eq('id', post.id);
@@ -595,15 +596,30 @@ function commentModal(postId) {
 }
 
 function qtPostModal() {
-  modal('오늘의 큐티 나눔', `<form id="qtPostForm" class="form"><div class="field"><label for="qtCategory">나눔 주제</label><select id="qtCategory" name="category"><option>오늘의 묵상</option><option>함께 기도해요</option><option>감사 나눔</option></select></div><div class="field"><label for="qtVerse">말씀 본문 (선택)</label><input id="qtVerse" name="verse" maxlength="160" placeholder="예: 시편 23편 1절"></div><div class="field full"><label for="qtReflection">말씀을 읽고 마음에 남은 점 *</label><textarea id="qtReflection" name="reflection" required maxlength="7500" placeholder="오늘 말씀을 통해 느낀 점이나 삶의 이야기를 나눠 주세요."></textarea></div><div class="field full"><label for="qtPrayer">함께 나눌 기도 (선택)</label><textarea id="qtPrayer" name="prayer" maxlength="2000" placeholder="함께 기도하고 싶은 내용을 적어 주세요."></textarea></div></form>`, '<button class="btn" data-close>취소</button><button class="btn primary" id="saveQtPost">나눔 올리기</button>');
+  modal('오늘의 큐티 나눔', `<form id="qtPostForm" class="form"><div class="field"><label for="qtCategory">나눔 주제</label><select id="qtCategory" name="category"><option>오늘의 묵상</option><option>함께 기도해요</option><option>감사 나눔</option></select></div><div class="field"><label for="qtVerse">말씀 본문 (선택)</label><input id="qtVerse" name="verse" maxlength="160" placeholder="예: 시편 23편 1절"></div><div class="field full"><label for="qtReflection">말씀을 읽고 마음에 남은 점 *</label><textarea id="qtReflection" name="reflection" required maxlength="7500" placeholder="오늘 말씀을 통해 느낀 점이나 삶의 이야기를 나눠 주세요."></textarea></div><div class="field full"><label for="qtPrayer">함께 나눌 기도 (선택)</label><textarea id="qtPrayer" name="prayer" maxlength="2000" placeholder="함께 기도하고 싶은 내용을 적어 주세요."></textarea></div><div class="field full"><label for="qtImage">사진 자료 (선택 · JPG, PNG, WebP 5MB 이하)</label><input id="qtImage" name="image" type="file" accept="image/jpeg,image/png,image/webp"><small class="helper">말씀 구절이나 묵상과 함께 나눌 사진을 첨부할 수 있어요.</small></div></form>`, '<button class="btn" data-close>취소</button><button class="btn primary" id="saveQtPost">나눔 올리기</button>');
   document.getElementById('saveQtPost').onclick = async () => {
     const form = new FormData(document.getElementById('qtPostForm'));
+    const qtForm = document.getElementById('qtPostForm');
+    if (!qtForm.reportValidity()) return;
     const reflection = String(form.get('reflection')).trim();
     if (!reflection) return;
+    const file = form.get('image');
+    if (file?.size && (file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
+      toast('JPG, PNG, WebP 형식의 5MB 이하 사진을 선택해 주세요.');
+      return;
+    }
     const verse = String(form.get('verse')).trim();
     const prayer = String(form.get('prayer')).trim();
     const content = `${verse ? `말씀 본문: ${verse}\n\n` : ''}묵상 나눔\n${reflection}${prayer ? `\n\n함께 기도해요\n${prayer}` : ''}`;
-    const { error } = await supabase.from('board_posts').insert({ author_id: user.id, author_name: user.name, post_date: todayISO(), category: form.get('category'), content });
+    let imagePath = null;
+    if (file?.size) {
+      const extension = file.type.split('/')[1].replace('jpeg', 'jpg');
+      imagePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from('meditations').upload(imagePath, file, { contentType: file.type, upsert: false });
+      if (uploadError) { toast('사진을 올리지 못했어요. 사진 형식과 저장 공간 권한을 확인해 주세요.'); return; }
+    }
+    const { error } = await supabase.from('board_posts').insert({ author_id: user.id, author_name: user.name, post_date: todayISO(), category: form.get('category'), content, image_path: imagePath });
+    if (error && imagePath) await supabase.storage.from('meditations').remove([imagePath]);
     if (error) { toast('큐티 나눔을 저장하지 못했어요.'); return; }
     closeModal();
     await refreshAndRender('큐티 나눔을 올렸어요.');
